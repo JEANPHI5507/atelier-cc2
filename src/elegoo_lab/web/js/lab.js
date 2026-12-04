@@ -1044,6 +1044,7 @@ async function select(f) {
   if ($('chat-note').dataset.txt) $('chat-note').textContent = $('chat-note').dataset.txt;
   $('ia-note').hidden = true;
   if (chatSel !== f.name) { chatHist = []; $('chat-log').innerHTML = ''; chatConvNew(); $('chat-sug').hidden = false; }   // the conversation follows the model
+  if (chatSel !== f.name && phone.matches) { $('chat-sec').classList.add('folded'); $('chat-fold').textContent = '▴'; }   // phone: the piece first, the assistant one tap away
   chatSel = f.name;
   const [inf, col] = await Promise.allSettled([api(`/models/${encodeURIComponent(f.name)}/info`), api(`/models/${encodeURIComponent(f.name)}/colors`)]);
   if (sel !== f) return;

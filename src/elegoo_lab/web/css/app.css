@@ -1009,3 +1009,5 @@ body.mode-debutant .advanced { display: none !important; }
   .note.clamp:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .note-more { display: block; text-align: left; border: 0; background: none; padding: 0; margin: -2px 0 10px; color: var(--acc); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .note-more:hover { text-decoration: underline; }
+  @media (max-width: 900px) { .gal-h h2 { display: none; } }   /* le titre est déjà dans l'en-tête */
+  #chat-sec.folded { min-height: 0; padding-bottom: 10px; } #chat-sec.folded .sect-h { margin-bottom: 0; }

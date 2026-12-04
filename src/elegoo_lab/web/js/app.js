@@ -114,6 +114,7 @@ export { applyTheme, installEv, savedTheme };
 ['split', 'split-note', 'plate', 'pauses', 'copies', 'quality', 'infill', 'adv', 'mode-box'].forEach(id => {
   const el = $(id); (el?.closest('.field, .switch, details') || el)?.classList.add('m-more');
 });
+document.querySelector('#prep .xform')?.classList.add('m-more'); $('orient')?.closest('.switch')?.classList.add('m-more');   // mirror, scale, auto orientation: rarely needed
 $('m-more').onclick = () => {
   const sect = $('m-more').closest('.sect'); sect.classList.toggle('m-open');
   $('m-more').textContent = sect.classList.contains('m-open') ? 'Moins d\'options' : 'Plus d\'options';
