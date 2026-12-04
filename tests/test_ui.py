@@ -193,6 +193,8 @@ def test_printer_tab_forms_reach_the_server(page, site):
     tray = next(t for t in api(site, "/lab/api/bobines")["trays"] if t["tray"] == 1)
     assert tray["restant_g"] == 333
     assert tray["prix_kg"] == 27
+    for card in ("Surveillance par caméra", "Machine", "Entretien"):  # settings cards start folded
+        page.click(f"#pv .card-h h3:text-is('{card}')")
     page.click("#sv-tl")  # timelapse off
     page.wait_for_timeout(800)
     assert api(site, "/lab/api/surveillance")["timelapse"] is False
@@ -213,6 +215,7 @@ def test_printer_tab_forms_reach_the_server(page, site):
 
 def test_firmware_limits_are_listed_on_the_printer_tab(page, site):
     page.click("#t-ui")
+    page.click("#pv .card-h h3:text-is('Machine')")  # the settings cards start folded
     page.wait_for_selector("#fw-blocked li", timeout=20000)
     assert "homing" in page.inner_text("#fw-blocked")
     assert page.errors == []
@@ -576,7 +579,8 @@ def test_supports_and_seam_brush_on_any_model(page, site):
     assert page.locator("#pb-sw button").count() == 4  # support, never, seam, eraser
     page.fill("#pb-size", "20")
     box = page.locator("#stage canvas").bounding_box()
-    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    # the cube sits a little above the middle of a tall, narrow view (sidebar layout)
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.42
     page.mouse.move(cx, cy)
     page.mouse.down()
     page.mouse.up()

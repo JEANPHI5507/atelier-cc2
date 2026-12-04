@@ -23,10 +23,19 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () =>
 const onSchemeChange = () => { try { if ((localStorage.getItem('cc2-theme') || 'noir') === 'auto') applyTheme('auto'); } catch {} };
 if (mqLight.addEventListener) mqLight.addEventListener('change', onSchemeChange); else mqLight.addListener(onSchemeChange);
 
+/* « Plus » (phone and tablet): the display settings, language and help open as a sheet */
+function setMore(open) {
+  $('side-foot').classList.toggle('open', open); $('more-open').setAttribute('aria-expanded', open);
+}
+$('more-open').onclick = e => { e.stopPropagation(); setMore(!$('side-foot').classList.contains('open')); };
+document.addEventListener('click', e => { if (!e.target.closest('#side-foot')) setMore(false); });
+
 /* tabs & dialogs */
 for (const t of ['start', 'lab', 'ui', 'gal']) $('t-' + t).onclick = () => {
   $('lab').hidden = t !== 'lab'; $('pv').hidden = t !== 'ui'; $('start').hidden = t !== 'start'; $('gal').hidden = t !== 'gal';
   ['start', 'lab', 'ui', 'gal'].forEach(x => $('t-' + x).classList.toggle('on', x === t));
+  $('page-title').textContent = $('t-' + t).textContent.trim();
+  document.body.dataset.tab = t; setMore(false);
   if (t === 'start') openStart();
   if (t === 'gal') loadGallery();
   try { localStorage.setItem('cc2-tab', t); } catch {}
@@ -84,11 +93,16 @@ bilanFromHash(); addEventListener('hashchange', bilanFromHash);
 if (narrow()) fetch('/status').then(r => r.json()).then(s => { if (BUSY.has(s.print_status ?? 0) && $('pv').hidden) $('t-ui').click(); }).catch(() => {});
 
 /* rarely used cards fold under their title (on a phone; the printer's files and history everywhere): tap the title */
+/* the printer's settings cards (camera watch, machine, upkeep, terminal) fold everywhere: the print first.
+   Each card remembers whether it was left open. */
+const foldKey = c => 'cc2-open-' + (c.querySelector('.card-h h3')?.textContent || '').trim();
 document.querySelectorAll('#pv .card.o2, #pv .card.late').forEach(c => {
   c.classList.add('fold');
+  try { if (c.classList.contains('fold-all') && localStorage.getItem(foldKey(c)) === '1') c.classList.add('open'); } catch {}
   c.querySelector('.card-h').addEventListener('click', e => {
     if (!(narrow() || c.classList.contains('fold-all')) || e.target.closest('a, button, input, label, select')) return;
     c.classList.toggle('open');
+    try { localStorage.setItem(foldKey(c), c.classList.contains('open') ? '1' : '0'); } catch {}
   });
 });
 
@@ -96,12 +110,23 @@ document.querySelectorAll('#pv .card.o2, #pv .card.late').forEach(c => {
 export { applyTheme, installEv, savedTheme };
 
 
-/* phone: the preparation panel shows purpose and height; the rest sits under "Plus d'options" */
-['split', 'split-note', 'plate', 'rot', 'pauses', 'copies', 'quality', 'infill', 'supports', 'plate-row', 'adv', 'mode-box'].forEach(id => {
+/* the preparation panel shows purpose, height and supports; the rest sits under "Plus d'options" (every screen size) */
+['split', 'split-note', 'plate', 'pauses', 'copies', 'quality', 'infill', 'adv', 'mode-box'].forEach(id => {
   const el = $(id); (el?.closest('.field, .switch, details') || el)?.classList.add('m-more');
 });
-$('orients')?.closest('.field')?.classList.add('m-more');
 $('m-more').onclick = () => {
   const sect = $('m-more').closest('.sect'); sect.classList.toggle('m-open');
   $('m-more').textContent = sect.classList.contains('m-open') ? 'Moins d\'options' : 'Plus d\'options';
 };
+
+/* long help paragraphs: two lines, « Lire la suite » unfolds them (warnings and live messages stay whole) */
+const LONG_NOTE = 110;
+document.querySelectorAll('p.note').forEach(p => {
+  const live = p.id && !['chat-note', 'opt-hint'].includes(p.id);
+  if (live || p.closest('#result, #opt-res, #advice') || p.textContent.length < LONG_NOTE || /⚠/.test(p.textContent)) return;
+  p.classList.add('clamp');
+  const more = document.createElement('button');
+  more.type = 'button'; more.className = 'note-more'; more.textContent = 'Lire la suite';
+  more.onclick = () => { const open = p.classList.toggle('open'); more.textContent = open ? 'Réduire' : 'Lire la suite'; };
+  p.after(more);
+});
