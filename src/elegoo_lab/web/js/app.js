@@ -23,6 +23,13 @@ document.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () =>
 const onSchemeChange = () => { try { if ((localStorage.getItem('cc2-theme') || 'noir') === 'auto') applyTheme('auto'); } catch {} };
 if (mqLight.addEventListener) mqLight.addEventListener('change', onSchemeChange); else mqLight.addListener(onSchemeChange);
 
+/* phone: the workshop's three views (Bibliothèque / Aperçu / Préparer) sit in the header instead of a row of their own */
+document.querySelector('header .page-title').after($('mnav'));
+/* the 3D tools scroll sideways: a fade on the right says there is more */
+const vt = $('vtools'), vtFade = () => vt.classList.toggle('fade-r', vt.scrollLeft + vt.clientWidth < vt.scrollWidth - 4);
+vt.addEventListener('scroll', vtFade, { passive: true }); addEventListener('resize', vtFade);
+new MutationObserver(vtFade).observe(vt, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+
 /* « Plus » (phone and tablet): the display settings, language and help open as a sheet */
 function setMore(open) {
   $('side-foot').classList.toggle('open', open); $('more-open').setAttribute('aria-expanded', open);

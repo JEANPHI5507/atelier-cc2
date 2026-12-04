@@ -1011,3 +1011,15 @@ body.mode-debutant .advanced { display: none !important; }
   .note-more:hover { text-decoration: underline; }
   @media (max-width: 900px) { .gal-h h2 { display: none; } }   /* le titre est déjà dans l'en-tête */
   #chat-sec.folded { min-height: 0; padding-bottom: 10px; } #chat-sec.folded .sect-h { margin-bottom: 0; }
+  /* téléphone : Bibliothèque / Aperçu / Préparer dans l'en-tête de l'Atelier (une barre de moins) */
+  header .mnav { display: none !important; }
+  @media (max-width: 860px) {
+    body[data-tab="lab"] header .mnav { display: flex !important; flex: 1; min-width: 0; gap: 2px; padding: 0; border: 0; background: none; }
+    body[data-tab="lab"] header .mnav button { flex: 1; min-width: 0; min-height: 46px; padding: 4px 2px; gap: 2px; font-size: 11.5px; border-radius: 10px; }
+    body[data-tab="lab"] header .page-title, body[data-tab="lab"] header .m-brand, body[data-tab="lab"] header .grow { display: none !important; }
+    body[data-tab="lab"] #printer-txt { display: none; }   /* la pastille garde son voyant */
+    header .mnav button svg.i { width: 19px; height: 19px; }
+  }
+  /* impression en cours : sa carte passe avant la caméra (téléphone) */
+  @media (max-width: 980px) { #pv-job:not(.idle) { order: -2; } }
+  .vtools.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
