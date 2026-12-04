@@ -1655,6 +1655,18 @@ def slice_brain(
         exp = str(rep.get("explication", "")).strip()
         if exp:
             out["explication"] = exp[:500]
+    return supports_guard(out, contexte.get("warnings") or [])
+
+
+def supports_guard(out: dict[str, Any], warnings: list[Any]) -> dict[str, Any]:
+    """The advisor measured the overhangs (without supports): when nothing hangs in this pose, the
+    brain's supports go, whatever it fears. A new pose it proposes was not measured: left alone."""
+    keys = {w.get("key") for w in warnings if isinstance(w, dict)}
+    if out.get("supports", "aucun") != "aucun" and "rotate" not in out and not keys & {"surplombs", "flottant"}:
+        out["supports"] = "aucun"
+        out["explication"] = (
+            out.get("explication", "") + " Supports retirés : le conseiller ne trouve rien qui pende dans le vide."
+        ).strip()[:600]
     return out
 
 

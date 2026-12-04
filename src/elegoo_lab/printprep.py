@@ -518,6 +518,13 @@ def prepare_and_slice(
             logging.getLogger(__name__).debug("calibrate_fill failed: %s", e)
     out = res.as_dict()
     out["warnings"] = warnings + out["warnings"]
+    share = supports_share(Path(res.gcode[0])) if res.gcode else 0.0
+    if share >= SUPPORTS_HEAVY:
+        out["warnings"].append(
+            f"Les supports pèsent {share * 100:.0f} % du poids de la pièce : elle est sans doute mal posée. "
+            "Essaie une autre pose (« Comment poser la pièce » ou Orientation automatique) : "
+            "debout, une glace ou une figurine n'en a souvent presque pas besoin."
+        )
     if pauses_mm:
         out["pauses"] = add_pauses(res.gcode[0], pauses_mm)
         if len(out["pauses"]) < len(set(pauses_mm)):
@@ -995,3 +1002,28 @@ def add_pauses(gcode: Path, heights_mm: list[float]) -> list[dict[str, Any]]:
         tmp.write_text("".join(lines))
         tmp.replace(gcode)
     return sorted(placed.values(), key=lambda p: p["z"])
+
+
+SUPPORTS_HEAVY = 0.5  # supports weighing half the part or more: the pose is very likely wrong
+_TYPE_E = re.compile(rb"^G[123] [^\n]*? E(\d*\.?\d+)", re.M)  # extruded length of a move (relative E)
+_NOT_PART = (b"Support", b"Prime tower", b"Wipe tower", b"Skirt", b"Brim", b"Custom")
+
+
+def supports_share(gcode: Path) -> float:
+    """Filament of the supports over filament of the part itself (walls, infill, skins), from the
+    G-code's ;TYPE: sections; 0 when there are no supports or the file cannot be read."""
+    try:
+        raw = gcode.read_bytes()
+    except OSError:
+        return 0.0
+    if b";TYPE:Support" not in raw:
+        return 0.0
+    sup = part = 0.0
+    for sec in raw.split(b";TYPE:")[1:]:
+        name, _, body = sec.partition(b"\n")
+        e = sum(float(x) for x in _TYPE_E.findall(body))
+        if name.startswith(b"Support"):
+            sup += e
+        elif not name.startswith(_NOT_PART):
+            part += e
+    return sup / part if part > 0 else 0.0

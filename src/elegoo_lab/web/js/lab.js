@@ -1313,6 +1313,12 @@ function applyFix(fix) {
   if (fix.orient) $('orient').checked = true;
   if (fix.split) { $('split').checked = true; }
   if (fix.height_mm) $('height').value = fix.height_mm;
+  if (fix.thick_layers) {   // the thickest layer profile on offer: fewer layers, so fewer colour changes
+    const opts = [...$('quality').options], mm = o => parseFloat(o.value) || 0;
+    const best = opts.reduce((a, o) => mm(o) > mm(a) ? o : a, opts[0]);
+    if (best) { $('quality').value = best.value; $('quality').dispatchEvent(new Event('change')); }
+  }
+  if (fix.simplify) { $('simplify').value = fix.simplify; $('simplify').dispatchEvent(new Event('change')); }
   if (fix.advanced) {
     for (const [k, v] of Object.entries(fix.advanced)) { const el = $('adv-' + k); if (el) el.value = v; }
     advCount(); $('adv').open = true;

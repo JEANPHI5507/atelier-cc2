@@ -1110,7 +1110,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 path.stat().st_size,
                 body.height_mm,
                 tuple(body.rotate),
-                str(body.supports) != "False",
+                False,  # the brain sees the overhangs as they are, supports or not in the panel
                 body.advanced.get("bordure") in ("exterieure", "oreilles"),
                 body.split,
             )
@@ -1120,7 +1120,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                     path,
                     height_mm=body.height_mm,
                     rotate=tuple(body.rotate),
-                    supports=body.supports not in (False, "False", "aucun", ""),
+                    supports=False,
                     brim=body.advanced.get("bordure") in ("exterieure", "oreilles"),
                     split=body.split,
                 )
