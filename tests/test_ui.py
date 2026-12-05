@@ -115,6 +115,17 @@ def browser():
             headless=True,
             args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
         )  # WebGL without a GPU
+        new_context = b.new_context
+
+        def in_workshop(*a, **kw):  # tests: onglet Atelier, pas le tableau de bord
+            c = new_context(*a, **kw)
+            if not kw.get("is_mobile"):  # un téléphone garde son onglet d'accueil
+                c.add_init_script(
+                    "try{if(!localStorage.getItem('cc2-tab'))localStorage.setItem('cc2-tab','lab')}catch(e){}"
+                )
+            return c
+
+        b.new_context = in_workshop
         yield b
         b.close()
 
@@ -237,7 +248,9 @@ def test_phone_layout(browser, site):
     )
     pg = ctx.new_page()
     pg.goto(site["base"] + "/lab/")
-    pg.wait_for_selector("#pv:not([hidden])")  # a phone opens on the printer
+    pg.wait_for_selector(
+        "#dash:not([hidden]), #pv:not([hidden])"
+    )  # a phone opens on the dashboard (or the printer while it prints)
     assert not pg.is_visible("#t-start")  # the first-day guide is for the PC
     width = "document.documentElement.scrollWidth"
     for tab in ("lab", "ui", "gal"):
@@ -938,7 +951,7 @@ def test_phone_reaches_the_assistant_with_no_model(browser, site):
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.goto(site["base"] + "/lab/")
-    pg.wait_for_selector("#pv:not([hidden])")  # a phone opens on the printer
+    pg.wait_for_selector("#dash:not([hidden])")  # a phone opens on the dashboard
     pg.click("#t-lab")
     pg.wait_for_selector("#files .file")
     assert pg.is_enabled("#mnav [data-m='view']") and pg.is_disabled("#mnav [data-m='prep']")
