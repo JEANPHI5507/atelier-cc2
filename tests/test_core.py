@@ -1145,7 +1145,10 @@ def test_web_refuses_other_sites(web):
     assert ok.status_code == 200
     assert ok.json()["name"] == "a.stl"
     again = client.post("/lab/api/models", files={"file": ("a.stl", stl)})  # CLI/scripts: no Origin
-    assert again.json()["name"] == "a (2).stl"  # no silent overwrite
+    assert again.json()["existing"] == ["a.stl"]  # the same file again: no second copy
+    other = trimesh.creation.box((12, 10, 10)).export(file_type="stl")
+    renamed = client.post("/lab/api/models", files={"file": ("a.stl", other)})
+    assert renamed.json()["name"] == "a (2).stl"  # no silent overwrite
     assert (
         client.get("/lab/api/models/..%2F..%2Fconfig.toml").status_code == 404
     )  # stays in the library

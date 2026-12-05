@@ -977,3 +977,19 @@ def test_a_rounded_foot_is_shaved_flat_on_a_copy(page, site):
     )
     assert (Path(site["lib"]) / "pointe.stl").exists()
     assert page.errors == []
+
+
+def test_the_same_file_imported_again_is_not_copied(page, site, tmp_path):
+    lib = Path(site["lib"])
+    again = tmp_path / "cube copie.stl"
+    again.write_bytes((lib / "cube.stl").read_bytes())  # same bytes, another name
+    before = sorted(p.name for p in lib.iterdir())
+    page.set_input_files("#up", str(again))
+    page.wait_for_selector("#toasts :text('Déjà dans la bibliothèque : cube.stl')", timeout=30000)
+    page.wait_for_selector("#p-name:has-text('cube.stl')")
+    assert sorted(p.name for p in lib.iterdir()) == before
+    other = tmp_path / "cube.stl"  # same name, other bytes: kept beside it
+    trimesh.creation.box((10, 10, 10)).export(other)
+    page.set_input_files("#up", str(other))
+    page.wait_for_selector("#toasts :text('Ajouté sous le nom cube (2).stl')", timeout=30000)
+    assert page.errors == []

@@ -74,6 +74,22 @@ def _new_model_path(name: str) -> Path:
     return dest
 
 
+def _same_model(name: str, data: bytes) -> Path | None:
+    """A file of the library with exactly these bytes and this kind (the same model imported again)."""
+    suffix, digest = Path(name).suffix.lower(), None
+    if not config.MODELS_DIR.is_dir():
+        return None
+    for p in config.MODELS_DIR.iterdir():
+        if p.name.startswith(".") or p.suffix.lower() != suffix or not p.is_file():
+            continue
+        if p.stat().st_size != len(data):
+            continue
+        digest = digest or hashlib.sha256(data).digest()
+        if hashlib.sha256(p.read_bytes()).digest() == digest:
+            return p
+    return None
+
+
 def _base_args(body: Any) -> dict[str, Any]:
     """The slicing choices of a request, as prepare_and_slice takes them (comparisons and estimates)."""
     return {
@@ -387,8 +403,12 @@ def lab_router(cfg: config.Config) -> APIRouter:
             from . import importlink
 
             got = importlink._from_zip(data)  # a zip of models unpacks, same as from a link
-            names = []
+            names, existing = [], []
             for n, d in got:
+                if same := _same_model(n, d):  # already in the library: no second copy
+                    names.append(same.name)
+                    existing.append(same.name)
+                    continue
                 dest = _new_model_path(n)
                 dest.write_bytes(d)
                 names.append(dest.name)
@@ -396,8 +416,10 @@ def lab_router(cfg: config.Config) -> APIRouter:
             if not names:
                 raise HTTPException(400, "l'archive ne contient aucun modèle")
             if len(names) == 1:
-                return {"name": dest.name, "names": names, "plates": []}
-            return {"name": names[0], "names": names}
+                return {"name": names[0], "names": names, "plates": [], "existing": existing}
+            return {"name": names[0], "names": names, "existing": existing}
+        if same := _same_model(name, data):  # the same file imported again: open the one already there
+            return {"name": same.name, "names": [same.name], "plates": [], "existing": [same.name]}
         dest = _new_model_path(name)
         with dest.open("wb") as out:
             out.write(data)
@@ -464,8 +486,12 @@ def lab_router(cfg: config.Config) -> APIRouter:
             raise HTTPException(422, str(e)) from None
         except (OSError, httpx.HTTPError) as e:  # network trouble: say it plainly
             raise HTTPException(502, f"Téléchargement impossible : {type(e).__name__}") from None
-        names = []
+        names, existing = [], []
         for name, data in got:
+            if same := _same_model(name, data):  # already in the library: no second copy
+                names.append(same.name)
+                existing.append(same.name)
+                continue
             dest = _new_model_path(name)
             dest.write_bytes(data)
             if (
@@ -480,7 +506,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 dest = converted
             names.append(dest.name)
             names += _split_plates(dest)["plates"]
-        return {"names": names}
+        return {"names": names, "existing": existing}
 
     @r.delete("/models/{name}")
     def delete_model(name: str) -> dict[str, bool]:

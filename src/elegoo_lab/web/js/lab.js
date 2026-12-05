@@ -962,12 +962,19 @@ $('shp-go').onclick = async () => {
   b.disabled = false; b.textContent = 'Créer le fichier';
 };
 
+/* what an import did, in words: the same file again is opened, not copied a second time */
+function addedText(names, existing, asked) {
+  const fresh = names.filter(n => !existing.includes(n));
+  if (names.length === 1 && existing.length) return `Déjà dans la bibliothèque : ${names[0]} (ouvert, pas de copie en double)`;
+  if (names.length === 1) return !asked || names[0] === asked ? 'Ajouté : ' + names[0] : `Ajouté sous le nom ${names[0]} (le nom existait déjà)`;
+  return `${fresh.length} modèle${fresh.length > 1 ? 's' : ''} ajouté${fresh.length > 1 ? 's' : ''}` + (existing.length ? `, ${existing.length} déjà dans la bibliothèque` : '');
+}
 async function upload(list) {
   const added = [];
   for (const file of list) {
     const fd = new FormData(); fd.append('file', file);
     try { const r = await api('/models', { method: 'POST', body: fd }); added.push(...(r.names || [r.name]));
-      toast((r.names || []).length > 1 ? `${r.names.length} modèles ajoutés` : (r.name === file.name ? 'Ajouté : ' + r.name : `Ajouté sous le nom ${r.name} (le nom existait déjà)`), 'ok'); } catch (e) { toast(file.name + ' : ' + e.message, 'bad'); }
+      toast(addedText(r.names || [r.name], r.existing || [], file.name), 'ok'); } catch (e) { toast(file.name + ' : ' + e.message, 'bad'); }
   }
   await loadFiles();
   if (added.length === 1) select(files.find(f => f.name === added[0]));
@@ -979,7 +986,7 @@ $('link-form').onsubmit = async e => {
   const go = $('link-go'); go.disabled = true; go.innerHTML = '<span class="spin"></span>Téléchargement…';
   try {
     const r = await api('/models/from-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: $('link-url').value }) });
-    $('link').close(); toast(r.names.length > 1 ? `${r.names.length} modèles ajoutés` : 'Ajouté : ' + r.names[0], 'ok');
+    $('link').close(); toast(addedText(r.names, r.existing || []), 'ok');
     await loadFiles(); if (r.names.length === 1) select(files.find(f => f.name === r.names[0]));
   } catch (err) { toast(err.message, 'bad'); }
   go.disabled = false; go.textContent = 'Importer';
