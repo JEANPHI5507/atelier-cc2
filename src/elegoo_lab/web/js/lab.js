@@ -1877,7 +1877,7 @@ function renderPieces(r) {
     ${r.by_colour ? '<p class="note">Un plateau par couleur, une seule bobine chacun : charge la couleur indiquée, imprime, puis passe au suivant. Colle les pièces à la fin.</p>'
       : `<p class="note">Coupes : ${r.planes.map(planTxt).join(', ')}. Imprime les pièces une par une, puis assemble-les avec les chevilles et un peu de colle.</p>`}
     ${r.pieces.map((p, i) => r.by_colour
-      ? row(`<span class="sw" style="background:${esc(p.colour)};display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px"></span>Bobine ${p.slot}${p.name.match(/_\d+$/) ? ' · plateau ' + p.name.match(/_(\d+)$/)[1] : ''}`, p, `${p.count} pièce${p.count > 1 ? 's' : ''} · ${p.size_mm ? sizeTxt(p.size_mm) + ' · ' : ''}`)
+      ? row(`<span class="sw" style="background:${esc(p.colour)};display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px"></span>Bobine ${p.slot}${trays[p.slot]?.name ? ' · ' + esc(trays[p.slot].name) : ' · à charger : ' + colourName(p.colour).toLowerCase()}${p.name.match(/_\d+$/) ? ' · plateau ' + p.name.match(/_(\d+)$/)[1] : ''}`, p, `${p.count} pièce${p.count > 1 ? 's' : ''} · ${p.size_mm ? sizeTxt(p.size_mm) + ' · ' : ''}`)
       : row(`Pièce ${i + 1}`, p, `${sizeTxt(p.size_mm)} · `)).join('')}
     ${r.pins ? row(r.pins.small_pieces ? `Petites pièces (${r.pins.small_pieces}) + ${r.pins.count} chevilles` : `${r.pins.count} chevilles`, r.pins, r.pins.count ? `Ø ${r.pins.diameter_mm} × ${r.pins.length_mm} mm · ` : '') : ''}
     ${r.warnings.map(w => `<div class="warnline">⚠ ${esc(w)}</div>`).join('')}
@@ -1915,12 +1915,22 @@ async function launchFile(name, { upload, button, onStarted }) {
   // sliced with a loaded spool's colour: that spool's own word (« Or »), else one from the hue
   const cname = hex => (plan.trays.find(t => t.colour?.toLowerCase() === hex?.toLowerCase())?.name || '')
     .replace(/^(PLA|PETG|ABS|ASA|TPU|PC|PA)\+?\s*((Silk|Matte|Mat|Basic|HS|Pro)\s+)*/i, '').trim() || colourName(hex);
+  /* a colour no spool has: say what to load, and where (a free place, else a spool this file does not use) */
+  const toLoad = (t, i) => {
+    const what = `${t.type || 'filament'} ${colourName(t.colour).toLowerCase()}`;
+    const free = [0, 1, 2, 3].find(p => !plan.trays.some(tr => tr.pos === p));
+    if (free != null) return `Aucune bobine chargée n'a cette couleur : charge du ${what} dans l'emplacement ${free + 1} du CANVAS (libre), puis rouvre cette fenêtre.`;
+    const used = new Set(plan.slot_map.filter((_, j) => j !== i).map(m => m.tray_id));
+    const spare = plan.trays.find(tr => !used.has(tr.tray_id));
+    if (spare) return `Aucune bobine chargée n'a cette couleur : remplace la bobine ${spare.pos + 1} (${spare.name || spare.type}, inutile pour ce fichier) par du ${what}, puis rouvre cette fenêtre. Sinon la plus proche est proposée.`;
+    return `Aucune bobine chargée n'a cette couleur : la plus proche est proposée. Pour la vraie couleur, charge du ${what}.`;
+  };
   $('ln-map').innerHTML = !plan.tools.length ? '<p class="note">Fichier présent seulement sur l\'imprimante : elle utilisera son ordre de bobines habituel.</p>'
     : !plan.trays.length ? '<p class="note" style="color:var(--warn)">CANVAS illisible : l\'imprimante utilisera son ordre habituel.</p>'
     : plan.tools.map((t, i) => { const s0 = plan.slot_map[i]; return `<div class="ln-row"><span class="ln-sw" style="background:${t.colour}"></span>
         <span class="ln-l">${esc(cname(t.colour))}<small>${esc(t.type)}${t.m != null ? ' · ' + t.m + ' m' : ''}</small></span><span class="ln-arrow">→</span>
         <span class="ln-sw" data-sw="${i}" style="background:${sw(s0?.tray_id)}"></span><select data-map="${i}">${trayOpt(s0?.tray_id)}</select></div>
-        ${s0?.far ? `<p class="note ln-far" data-far="${i}">⚠ Aucune bobine chargée n'a cette couleur : la plus proche est proposée.</p>` : ''}`; }).join('');
+        ${s0?.far ? `<p class="note ln-far" data-far="${i}">⚠ ${esc(toLoad(t, i))}</p>` : ''}`; }).join('');
   const checkTypes = () => {
     const bad = plan.tools.map((t, i) => { const el = $('ln-map').querySelector(`[data-map="${i}"]`), tr = el && plan.trays.find(x => x.tray_id === +el.value);
       return tr && tr.type && t.type && tr.type.toUpperCase() !== t.type.toUpperCase() ? `${cname(t.colour)} tranchée en ${t.type}, mais la bobine ${tr.pos + 1} est du ${tr.type} : la CC2 peut refuser, et l'impression serait ratée. Re-tranche avec la bonne matière ou change de bobine.` : null; }).filter(Boolean);

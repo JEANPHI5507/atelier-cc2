@@ -993,3 +993,19 @@ def test_the_same_file_imported_again_is_not_copied(page, site, tmp_path):
     page.set_input_files("#up", str(other))
     page.wait_for_selector("#toasts :text('Ajouté sous le nom cube (2).stl')", timeout=30000)
     assert page.errors == []
+
+
+def test_a_colour_no_spool_has_says_what_to_load(page, site):
+    # a G-code from elsewhere: white (a spool has it) and blue (none has): the simulator's 4 places are full
+    (Path(site["lib"]) / "bleu.gcode").write_text(
+        "; HEADER_BLOCK_START\n; filament_colour = #E9E9E7;#1E3FD0\n; filament_type = PLA;PLA\n"
+        "; HEADER_BLOCK_END\nG28\nG1 X10 Y10 Z0.2\n; filament used [mm] = 1000,500\n"
+    )
+    page.reload()
+    page.click("#files .file[data-n='bleu.gcode']")
+    page.click("#r-body [data-send='start']")
+    page.wait_for_selector("#launch[open] .ln-far", timeout=15000)
+    far = page.inner_text("#launch .ln-far")
+    assert "PLA bleu" in far and "remplace la bobine" in far, far
+    page.click("#launch [data-close]")
+    assert page.errors == []
