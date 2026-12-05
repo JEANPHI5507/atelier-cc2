@@ -176,6 +176,54 @@ def single(
     }
 
 
+def colour_name(hex_: str) -> str:
+    """A plain French name for a colour (« jaune », « rouge »), the same as the workshop's colourName."""
+    import colorsys
+
+    r, g, b = (c / 255 for c in colors._rgb(hex_))
+    h, l_, s = colorsys.rgb_to_hls(r, g, b)
+    h *= 360
+    if l_ > 0.88 or (s < 0.15 and l_ > 0.75):
+        return "blanc"
+    if l_ < 0.12:
+        return "noir"
+    if s < 0.15:
+        return "gris"
+    for top, name in (
+        (15, "rose" if l_ > 0.7 else "rouge"),
+        (40, "marron" if l_ < 0.35 else "orange"),
+        (65, "or" if s < 0.75 and l_ < 0.6 else "jaune"),
+        (165, "vert"),
+        (200, "turquoise"),
+        (255, "bleu"),
+        (290, "violet"),
+        (345, "rose"),
+    ):
+        if h < top:
+            return name
+    return "rose" if l_ > 0.7 else "rouge"
+
+
+def _du(name: str) -> str:
+    return ("de l'" if name[0] in "aeiouy" else "du ") + name
+
+
+def to_load(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) -> list[str]:
+    """The colours to load for a faithful print: those of the model (2 % or more) no spool comes near,
+    by name, biggest share first."""
+    if not trays or not model_colours:
+        return []
+    lab = colors._to_lab(np.array([colors._rgb(c["hex"]) for c in model_colours]))
+    tl = colors._to_lab(np.array([colors._rgb(t["color"]) for t in trays]))
+    de = np.linalg.norm(lab[:, None] - tl[None], axis=2).min(axis=1)
+    out: list[str] = []
+    for c, d in sorted(zip(model_colours, de, strict=False), key=lambda x: -x[0]["share"]):
+        name = colour_name(c["hex"])
+        if d > FAR_DE and c["share"] >= 2 and name not in out:
+            out.append(name)
+    return out
+
+
 def far_colours(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) -> list[str]:
     """Warnings for the model's own colours that no loaded spool comes near (repainting changes them)."""
     if not trays or not model_colours:
@@ -188,8 +236,9 @@ def far_colours(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]
         t = trays[int(row.argmin())]
         if row.min() > FAR_DE and c["share"] >= 2:
             out.append(
-                f"La couleur {c['hex']} ({c['share']:.0f} % du modèle) n'a pas de bobine proche : elle sera "
-                f"imprimée en {t.get('filament_name') or t['color']} (bobine {t['pos'] + 1}), la plus proche chargée."
+                f"Le {colour_name(c['hex'])} du modèle ({c['hex']}, {c['share']:.0f} %) n'a pas de bobine proche : "
+                f"il sera imprimé en {t.get('filament_name') or t['color']} (bobine {t['pos'] + 1}), la plus proche "
+                f"chargée. Charge {_du(colour_name(c['hex']))} pour être fidèle."
             )
     return out
 

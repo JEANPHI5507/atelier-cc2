@@ -546,6 +546,8 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 "filaments": slicer.filaments(),
                 "default_quality": slicer.DEFAULT_QUALITY,
                 "advanced": settings.spec(),
+                # one piece at a time: the CC2's limits, shown before slicing rather than as a refusal
+                "by_object": dict(zip(("gap_mm", "height_mm"), slicer.clearances(), strict=True)),
                 "usages": [
                     {"value": k, "label": u["label"], "hint": u["hint"], "quality": u["quality"]}
                     for k, u in printprep.USAGES.items()
@@ -829,6 +831,9 @@ def lab_router(cfg: config.Config) -> APIRouter:
                     )
         except ValueError as err:
             raise HTTPException(422, str(err)) from err
+        res["to_load"] = (
+            spools.to_load(a["colours"], trays) if a["source"] != "sans couleur" else []
+        )
         cols = res.get("colours") or a["colours"]
         vol = (await asyncio.to_thread(mesh.info, src)).get("volume_cm3")
         res["needs"] = spools.needs(

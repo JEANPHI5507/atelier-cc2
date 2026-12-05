@@ -1078,6 +1078,8 @@ async function select(f) {
   renderColours();
 }
 
+const du = n => (/^[aeiouy]/i.test(n) ? "de l'" : 'du ') + n;   // « du jaune », « de l'orange »
+const andList = xs => xs.map(du).join(', ').replace(/, ([^,]*)$/, ' et $1');
 function renderColours() {
   const cs = analysis.colours, multi = cs.length > 1;
   $('c-note').textContent = multi
@@ -1088,7 +1090,8 @@ function renderColours() {
   if (matched) {
     $('c-match').hidden = false;
     $('c-match').innerHTML = matched.line
-      + (compact ? (w.length ? `<div class="warnline">⚠ ${w.length > 1 ? w.length + ' couleurs' : 'Une couleur'} sans bobine proche : la plus proche est utilisée.</div>` : '')
+      + (compact ? (matched.toLoad?.length ? `<div class="warnline">⚠ Pour être fidèle, charge ${esc(andList(matched.toLoad))} : aucune bobine chargée n'en est proche, la plus proche est utilisée.</div>`
+        : w.length ? `<div class="warnline">⚠ ${w.length > 1 ? w.length + ' points' : 'Un point'} à vérifier sur les bobines : touche Modifier.</div>` : '')
         : w.map(x => `<div class="warnline">⚠ ${esc(x)}</div>`).join(''))
       + `<button class="btn ghost c-edit" id="c-edit">${compact ? 'Modifier' : 'Réduire'}</button>`;
     $('c-edit').onclick = () => { colEdit = !colEdit; renderColours(); };
@@ -1180,6 +1183,20 @@ function sizeNote() {
   $('split-note').hidden = n < 2;
   $('split-note').innerHTML = n < 2 ? '' : `${sizeTxt(dims)} : plus grand que le plateau → <b>environ ${n} pièces</b>${$('split').checked ? ' · <a href="#" id="see-cut">voir la découpe</a>' : ' (découpe désactivée : le tranchage sera refusé)'}.`;
   const link = $('see-cut'); if (link) link.onclick = ev => { ev.preventDefault(); showCut(); };
+  ordreNote(dims);
+}
+/* « Pièce par pièce » has hard limits (the X carriage passes over finished pieces): said as soon as it is
+   chosen, with this model's own height, instead of a refusal after slicing */
+function ordreNote(dims) {
+  const sel_ = $('adv-ordre'), lim = cfg?.by_object; if (!sel_ || !lim) return;
+  let note = $('ordre-note');
+  if (!note) { note = document.createElement('p'); note.id = 'ordre-note'; note.className = 'note'; note.style.margin = '6px 0 0'; sel_.after(note); }
+  note.hidden = sel_.value !== 'suite';
+  if (note.hidden) return;
+  const h = dims ? dims[2] : null, mm = x => Math.round(x).toString();
+  const tooTall = h != null && h > lim.height_mm + 0.01;
+  note.innerHTML = `Pièce par pièce : chaque pièce doit faire au plus <b>${mm(lim.height_mm)} mm de haut</b> (le chariot passe au-dessus des pièces finies) et rester à <b>${mm(lim.gap_mm)} mm</b> des autres. Un seul exemplaire à la fois.`
+    + (tooTall ? `<br><span style="color:var(--bad)">⚠ Ce modèle fait ${mm(h)} mm de haut : trop haut pour ce mode, il sera refusé.${$('bycol-box').hidden ? ' Réduis la hauteur ou reviens en couche par couche.' : ' Pour supprimer les changements de couleur, préfère « Imprimer chaque couleur à part ».'}</span>` : '');
 }
 const planTxt = p => `${p.axis} = ${p.mm} mm${p.angle ? ` (∠${p.angle > 0 ? '+' : ''}${p.angle}° → ${p.toward})` : ''}`;
 async function showCut() {
@@ -1476,7 +1493,7 @@ async function matchSpools(auto = false) {
         + (analysis?.source === 'sans couleur' ? ' : modèle sans couleur, la bobine déjà engagée est gardée.' : '')
       : (r.palette ? 'Repeint avec les couleurs des bobines chargées : ' : `${auto ? 'Associé automatiquement' : 'Associé'} aux bobines chargées : `)
       + r.details.map(d => `<span style="white-space:nowrap"><span class="dot" style="background:${d.hex};display:inline-block;width:9px;height:9px;border-radius:50%"></span> ${r.palette ? `${d.share} %` : '→'} bobine ${(d.tray_pos ?? d.slot - 1) + 1} ${esc(d.tray_name)}${d.de > 25 ? ' <span style="color:var(--warn)">(couleur éloignée)</span>' : ''}</span>`).join(' · '))
-      , warnings: r.warnings };
+      , warnings: r.warnings, toLoad: r.to_load || [] };
     renderColours(); modelLook();
   } catch (e) {
     if (!auto) toast(e.message, 'bad');
@@ -1755,10 +1772,11 @@ function renderAdvanced() {
     + a.temps.map(t => `<div class="field"><label for="adv-${t.name}">${esc(t.label)} (°C)</label><input id="adv-${t.name}" data-adv="${t.name}" type="number" min="${t.min}" max="${t.max}" placeholder="profil du filament (PLA : ${t.default_pla})"></div>`).join('')
     + '</div>';
   document.querySelectorAll('[data-adv]').forEach(el => el.oninput = el.onchange = advCount);
+  const o = $('adv-ordre'); if (o) o.addEventListener('change', () => sizeNote());
 }
 function advValues() { const o = {}; document.querySelectorAll('[data-adv]').forEach(el => { if (el.value !== '') o[el.dataset.adv] = el.tagName === 'SELECT' ? el.value : +el.value; }); return o; }
 function advCount() { const n = Object.keys(advValues()).length; $('adv-n').textContent = n ? `· ${n} modifié${n > 1 ? 's' : ''}` : ''; }
-$('adv-reset').onclick = () => { document.querySelectorAll('[data-adv]').forEach(el => el.value = ''); advCount(); };
+$('adv-reset').onclick = () => { document.querySelectorAll('[data-adv]').forEach(el => el.value = ''); advCount(); ordreNote(); };
 
 /* slicing */
 let infillTouched = false, printUsage = 'decoratif';

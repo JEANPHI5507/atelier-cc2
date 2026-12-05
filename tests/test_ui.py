@@ -1009,3 +1009,40 @@ def test_a_colour_no_spool_has_says_what_to_load(page, site):
     assert "PLA bleu" in far and "remplace la bobine" in far, far
     page.click("#launch [data-close]")
     assert page.errors == []
+
+
+def test_one_piece_at_a_time_says_its_limits_before_slicing(page, site):
+    page.click("#files .file[data-n='cube.stl']")
+    page.wait_for_selector("#p-name:has-text('cube.stl')")
+    beginner = page.eval_on_selector("body", "b => b.classList.contains('mode-debutant')")
+    if beginner:  # the order of printing is an advanced setting
+        page.click("#mode")
+        page.wait_for_function("!document.body.classList.contains('mode-debutant')")
+    if page.is_visible("#m-more") and page.inner_text("#m-more") == "Plus d'options":
+        page.click("#m-more")
+    page.evaluate("document.getElementById('adv').open = true")
+    page.select_option("#adv-ordre", "suite")
+    note = page.inner_text("#ordre-note")
+    assert "36 mm de haut" in note and "65 mm" in note and "trop haut" not in note  # a 20 mm cube fits
+    page.fill("#height", "60")
+    page.dispatch_event("#height", "input")
+    page.wait_for_selector("#ordre-note :text('trop haut pour ce mode')")
+    page.select_option("#adv-ordre", "")
+    assert page.is_hidden("#ordre-note")
+    if beginner:
+        page.click("#mode")
+    assert page.errors == []
+
+
+def test_preparing_names_the_spool_colour_to_load(page, site):
+    m = trimesh.creation.box((20, 20, 20))  # red and blue: the simulator has a red spool, no blue one
+    m.unmerge_vertices()
+    m.visual = trimesh.visual.ColorVisuals(
+        m, face_colors=[[210, 38, 48, 255]] * 6 + [[30, 63, 208, 255]] * 6
+    )
+    m.export(Path(site["lib"]) / "rouge bleu.glb")
+    page.reload()
+    page.click("#files .file[data-n='rouge bleu.glb']")
+    page.wait_for_selector("#c-match .warnline:has-text('charge du bleu')", timeout=30000)
+    assert "rouge" not in page.inner_text("#c-match .warnline")  # the red spool is there
+    assert page.errors == []
