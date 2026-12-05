@@ -1295,6 +1295,29 @@ def lab_router(cfg: config.Config) -> APIRouter:
         except (ValueError, OSError) as err:
             raise HTTPException(422, str(err)) from err
 
+    @r.post("/models/{name}/flatten")
+    async def flatten_model(
+        name: str,
+        rx: float = 0,
+        ry: float = 0,
+        rz: float = 0,
+        height: float | None = None,
+        depth: float | None = None,
+    ) -> dict[str, Any]:
+        """Copy laid as chosen, its lowest millimetres shaved flat for a real footing (original untouched)."""
+        from . import footing
+
+        try:
+            return await asyncio.to_thread(
+                footing.flatten,
+                _model_path(name),
+                rotate=(rx, ry, rz),
+                height_mm=height,
+                depth_mm=depth,
+            )
+        except (ValueError, OSError) as err:
+            raise HTTPException(422, str(err)) from err
+
     def _assistant_msg(body: AssistantIn) -> str:
         """The message plus, when the user picked a spot in the 3D view, that spot spelled out in the
         model file's own axes as heard from a sighted helper (x, y, z left as loaded, rayon in mm).

@@ -14,7 +14,7 @@ import manifold3d as mf
 import numpy as np
 import trimesh
 
-from . import colors, mesh
+from . import colors, footing, mesh
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -119,6 +119,10 @@ def analyze(
             f"Seulement {contact:.0f} mm² posés à plat : la pièce risque de se décoller en cours d'impression.",
             {"advanced": {"bordure": "exterieure", "largeur_bordure": 6}, "orient": True},
             "Ajouter une bordure et chercher la meilleure face",
+            # a rounded foot (scans, generated models): shave it flat on a copy, the original kept
+            [{"label": "Aplatir le pied (copie)", "action": "flatten"}]
+            if path.suffix.lower() in footing.MESH_FORMATS
+            else [],
         )
     elif tall > 4 and size[2] > 40:
         add(

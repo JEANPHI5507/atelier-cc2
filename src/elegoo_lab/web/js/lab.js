@@ -1271,6 +1271,7 @@ async function loadAdvice() {
       const [i, j] = b.dataset.also.split(':').map(Number);
       const act = a.warnings[i].also[j];
       if (act.action === 'defects') toggleDefects(b);
+      if (act.action === 'flatten') flattenModel(f, b);
       if (act.fix) { applyFix(act.fix); b.textContent = '✓ Appliqué'; b.classList.add('done'); }
     });
     box.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => {
@@ -1290,6 +1291,21 @@ async function repairModel(f, btn) {
   } catch (e) {
     btn.disabled = false; btn.textContent = label;
     toast('Réparation impossible : ' + e.message, 'bad');
+  }
+}
+/* a rounded foot shaved flat, on a copy laid as now (so it opens standing on its new foot) */
+async function flattenModel(f, btn) {
+  const label = btn.textContent, h = +$('height').value || null;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Aplatissement…';
+  try {
+    const q = new URLSearchParams({ rx: rotation[0], ry: rotation[1], rz: rotation[2] }); if (h) q.set('height', h);
+    const r = await api(`/models/${encodeURIComponent(f.name)}/flatten?${q}`, { method: 'POST' });
+    toast(`Copie « ${r.name} » : ${String(r.depth_mm).replace('.', ',')} mm retirés dessous, ${r.foot_mm2} mm² posés à plat au lieu de ${r.contact_mm2}. L'original est gardé.`, 'ok');
+    await loadFiles(); await select(files.find(x => x.name === r.name));
+    if (r.height_mm) { $('height').value = Math.round(r.height_mm * 10) / 10; sizeNote(); scheduleAdvice(); }
+  } catch (e) {
+    btn.disabled = false; btn.textContent = label;
+    toast('Aplatissement impossible : ' + e.message, 'bad');
   }
 }
 /* where a mesh is open (red) or has edges shared by too many faces (orange), drawn on the model */

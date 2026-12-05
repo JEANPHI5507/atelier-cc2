@@ -960,3 +960,20 @@ def test_each_colour_on_its_own_plate(page, site):
     assert "plateaux" in page.inner_text("#result .stats")
     assert page.locator("#result [data-send='upload']").count() == 2  # one G-code per colour
     assert page.errors == []
+
+
+def test_a_rounded_foot_is_shaved_flat_on_a_copy(page, site):
+    trimesh.creation.capsule(height=40, radius=10).export(Path(site["lib"]) / "pointe.stl")
+    page.reload()
+    page.click("#files .file[data-n='pointe.stl']")
+    page.wait_for_selector("#advice button:has-text('Aplatir le pied')", timeout=30000)
+    page.click("#advice button:has-text('Aplatir le pied')")
+    page.wait_for_selector("#toasts :text('mm² posés à plat')", timeout=60000)
+    page.wait_for_selector("#p-name:has-text('pointe (pied plat).stl')")
+    page.wait_for_function(  # the copy's own advice: standing on its new foot
+        "(() => { const t = document.querySelector('#advice').innerText;"
+        " return t.includes('Conseiller :') && !t.includes('Peu de contact'); })()",
+        timeout=30000,
+    )
+    assert (Path(site["lib"]) / "pointe.stl").exists()
+    assert page.errors == []
