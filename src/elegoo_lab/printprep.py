@@ -241,8 +241,10 @@ def prepare_and_slice(
     auto_pose: bool = False,
     oblique: bool = False,
     planes: Sequence[cut.Plane] | None = None,
+    by_colour: bool = False,
 ) -> dict[str, Any]:
     """``mapping``: source colour index -> slot (1..4); colours not listed keep the suggested slot.
+    ``by_colour``: one solid piece per colour region, each colour's pieces on a plate of their own (to glue).
     ``palette``: the loaded spools' colours (slot 1 first): the model is repainted with them first.
     ``filaments``: one per slot, padded with PLA. ``advanced``: see settings.CHOICES/NUMBERS/TEMPS.
     ``pauses_mm``: heights of the finished model where the print stops (magnet, nut, colour swap).
@@ -297,6 +299,27 @@ def prepare_and_slice(
     if rot is not None:
         size = np.abs(rot) @ size  # quarter turns swap the dimensions
     final: np.ndarray = size * (height_mm / size[2]) if height_mm else size
+    if by_colour:
+        if copies > 1:
+            raise ValueError("un seul exemplaire à la fois quand chaque couleur est imprimée à part")
+        if n < 2:
+            raise ValueError("une seule couleur sur ce modèle : rien à imprimer couleur par couleur")
+        return _colour_split_and_slice(
+            src,
+            slots,
+            fil,
+            quality=quality,
+            infill=infill,
+            supports=supports,
+            plate_only=plate_only,
+            height_mm=height_mm,
+            out_dir=out_dir,
+            warnings=warnings,
+            slot_colours=slot_colours,
+            adv=(adv_proc, adv_fil),
+            rotate=rotate,
+            palette=palette,
+        )
     if final.max() > mesh.BED_MM - cut.MARGIN_MM:
         if copies > 1:
             raise ValueError(
@@ -742,6 +765,146 @@ def _split_and_slice(
             + "."
         ],
         "gcode": [p["gcode"][0] for p in pieces] + ([pins["gcode"][0]] if pins else []),
+        "colours": [],
+        "slots": [],
+    }
+
+
+def _colour_plates(
+    items: list[tuple[str, np.ndarray, np.ndarray, None]], hex_: str, stem: Path
+) -> list[tuple[Path, list[str]]]:
+    """Single-colour pieces packed on as few plates as they need (biggest first)."""
+    plates: list[list[tuple[str, np.ndarray, np.ndarray, None]]] = []
+    for it in sorted(items, key=lambda it: -float(np.ptp(it[1][:, :2], axis=0).prod())):
+        for group in plates:  # first plate it still fits on
+            try:
+                colors.write_plate([*group, it], [hex_], stem.with_suffix(".tmp.3mf"))
+            except ValueError:
+                continue
+            group.append(it)
+            break
+        else:
+            plates.append([it])
+    stem.with_suffix(".tmp.3mf").unlink(missing_ok=True)
+    out = []
+    for k, group in enumerate(plates, 1):
+        target = stem.parent / (stem.name + (f"_{k}" if len(plates) > 1 else "") + ".3mf")
+        colors.write_plate(group, [hex_], target)
+        out.append((target, [it[0] for it in group]))
+    return out
+
+
+def _colour_split_and_slice(
+    src: Path,
+    slots: dict[int, int],
+    fil: list[str],
+    *,
+    quality: str,
+    infill: int | None,
+    supports: bool | str,
+    plate_only: bool,
+    height_mm: float | None,
+    out_dir: Path,
+    warnings: list[str],
+    slot_colours: dict[int, str] | None = None,
+    adv: tuple[dict[str, str], dict[str, Any]] = ({}, {}),
+    rotate: tuple[float, ...] | None = None,
+    palette: colors.Palette | None = None,
+) -> dict[str, Any]:
+    """Each colour printed on its own: the volume is shared out between the colours (colorsplit), every
+    piece laid in its best position, and each colour's pieces sliced together on a plate with one spool,
+    so no plate ever changes filament. The pieces are glued afterwards."""
+    from . import colorsplit
+
+    v, f, face_slots, slot_hex = colors.solid(
+        src, slots, height_mm=height_mm, rotate=rotate, palette=palette
+    )
+    slot_hex = _real_colours(slot_hex, slot_colours, len(slot_hex)) or slot_hex
+    res = colorsplit.split(v, f, face_slots, name=src.stem)
+    sup_on, sup_ov = support_overrides(supports, plate_only)
+    max_mm = mesh.BED_MM - cut.MARGIN_MM
+    plates: list[dict[str, Any]] = []
+    failed: list[str] = []
+    for slot in sorted({p.slot for p in res.pieces}):
+        hex_ = slot_hex[slot - 1]
+        items: list[tuple[str, np.ndarray, np.ndarray, None]] = []
+        for k, p in enumerate((p for p in res.pieces if p.slot == slot), 1):
+            posed = orient.best_pose(p.vertices, p.faces, max_mm)
+            if posed is None:
+                raise ValueError(
+                    f"une pièce de la bobine {slot} ne tient pas sur le plateau "
+                    f"({mesh.size_text(np.ptp(p.vertices, axis=0))}) : réduis la hauteur"
+                )
+            items.append((f"couleur{slot}_piece{k}", posed["vertices"], posed["faces"], None))
+        for target, names in _colour_plates(items, hex_, out_dir / f"{src.stem}_couleur{slot}"):
+
+            def _slice(on: bool, ov: dict[str, str], target: Path = target) -> slicer.Result:
+                return slicer.slice_model(
+                    target,
+                    out_dir,
+                    quality=quality,
+                    filament=[fil[slot - 1]],  # noqa: B023 - called right away, in this iteration
+                    infill=infill,
+                    supports=on,
+                    colours=[hex_],  # noqa: B023
+                    overrides={**ov, **adv[0]},
+                    filament_overrides=adv[1],
+                )
+
+            try:
+                try:
+                    r = _slice(sup_on, sup_ov)
+                except slicer.SupportNeededError:  # a wavy seam face down: a few ridges hang
+                    r = _slice(*support_overrides(True, plate_only))
+                    warnings.append(
+                        f"Bobine {slot} : supports en arbre ajoutés, la face de collage n'est pas plane."
+                    )
+            except slicer.SliceError as err:  # one bad plate must not hide the others
+                failed.append(f"bobine {slot} : {str(err)[:160]}")
+                continue
+            group = [it for it in items if it[0] in names]
+            allv = np.vstack([it[1] + [40 * i, 0, 0] for i, it in enumerate(group)])
+            allf = np.vstack(
+                [it[2] + sum(len(x[1]) for x in group[:i]) for i, it in enumerate(group)]
+            )
+            _thumb(allv, allf, np.tile(colors._rgb(hex_), (len(allf), 1)), r.gcode, warnings)
+            plates.append(
+                {
+                    "name": target.stem,
+                    "slot": slot,
+                    "colour": hex_,
+                    "count": len(names),
+                    "size_mm": np.ptp(allv, axis=0).round(1).tolist() if len(group) == 1 else None,
+                    **r.as_dict(),
+                }
+            )
+    if not plates:
+        raise slicer.SliceError("aucune couleur n'a pu être tranchée : " + " ; ".join(failed))
+    warnings += [f"Plateau non tranché — {msg}" for msg in failed]
+    if res.merged:
+        warnings.append(
+            f"{res.merged} petit(s) détail(s) de couleur trop petit(s) pour être imprimé(s) et collé(s) à part : "
+            "ils prennent la couleur voisine. Peins-les à la main après collage si besoin."
+        )
+    total = sum(p["total_m"] for p in plates)
+    return {
+        "split": True,
+        "by_colour": True,
+        "pieces": plates,
+        "pins": None,
+        "planes": [],
+        "total_m": round(total, 2),
+        "alerts": [],
+        "pin_count": 0,
+        "warnings": warnings
+        + [
+            (
+                f"{len(res.pieces)} pièces d'une seule couleur, {len(plates)} plateau(x) : aucun changement "
+                "de couleur pendant l'impression. Charge la bonne bobine avant chaque plateau, puis colle les "
+                "pièces (colle cyanoacrylate ou époxy) en suivant l'aperçu."
+            )
+        ],
+        "gcode": [p["gcode"][0] for p in plates],
         "colours": [],
         "slots": [],
     }

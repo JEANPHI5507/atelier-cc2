@@ -241,6 +241,10 @@
             </div>
             <div class="switch" style="margin-top:8px"><label for="orient">Orientation automatique (OrcaSlicer choisit la meilleure face)</label><input id="orient" type="checkbox"></div></div>
           <button class="btn ghost block m-morebtn" id="m-more" type="button">Plus d'options</button>
+          <div id="bycol-box" hidden style="margin:-4px 0 12px">
+            <div class="switch"><label for="by-colour">Imprimer chaque couleur à part (pièces à coller, aucun changement de bobine)</label><input id="by-colour" type="checkbox"></div>
+            <p class="note" id="bycol-note" hidden style="margin:6px 0 0">Le volume est partagé entre les couleurs : chaque couleur sort sur son propre plateau, une seule bobine, sans purge. Charge la bobine indiquée avant chaque plateau, puis colle les pièces (cyanoacrylate ou époxy). Les détails trop petits pour être collés prennent la couleur voisine.</p>
+          </div>
           <div class="switch" style="margin:-4px 0 12px"><label for="split">Découper en pièces (avec chevilles) si c'est plus grand que le plateau</label><input id="split" type="checkbox" checked></div>
           <p class="note" id="split-note" hidden style="margin:-6px 0 12px"></p>
           <div class="field"><label for="plate">Plateau</label><select id="plate"></select></div>

@@ -86,7 +86,7 @@ def analyze(
         detail: str,
         fix: dict[str, Any] | None = None,
         label: str = "",
-        also: list[dict[str, str]] | None = None,
+        also: list[dict[str, Any]] | None = None,
     ) -> None:
         out.append(
             {
@@ -198,6 +198,7 @@ def analyze(
             "ou imprimer chaque couleur à part et coller les pièces.",
             {"thick_layers": True, "simplify": "fort"},
             "Couches épaisses + couleurs simplifiées",
+            [{"label": "Imprimer chaque couleur à part", "fix": {"by_colour": True}}],
         )
 
     # --- thin walls -------------------------------------------------------------

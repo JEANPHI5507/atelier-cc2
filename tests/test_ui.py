@@ -948,3 +948,15 @@ def test_phone_reaches_the_assistant_with_no_model(browser, site):
     assert "folded" not in (pg.get_attribute("#chat-sec", "class") or "")
     assert errors == []
     ctx.close()
+
+
+def test_each_colour_on_its_own_plate(page, site):
+    page.click("#files .file[data-n='deux.glb']")
+    page.wait_for_selector("#bycol-box:not([hidden])", timeout=30000)  # two colours: the choice shows
+    page.check("#by-colour")
+    assert page.is_visible("#bycol-note")
+    page.click("#go")
+    page.wait_for_selector("#result .result .stats", timeout=180000)
+    assert "plateaux" in page.inner_text("#result .stats")
+    assert page.locator("#result [data-send='upload']").count() == 2  # one G-code per colour
+    assert page.errors == []

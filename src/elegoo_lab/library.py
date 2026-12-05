@@ -21,7 +21,7 @@ from . import config
 MESH_EXT = {".stl", ".3mf", ".obj", ".glb", ".gltf", ".ply"}
 ALL_EXT = MESH_EXT | {".gcode"}
 TECHNICAL = re.compile(
-    r"(?<!^calibration)(_canvas\.3mf|_partie\d+\.3mf|_chevilles\.stl|_petites_pieces\.3mf|_scaled\.stl)$",
+    r"(?<!^calibration)(_canvas\.3mf|_partie\d+\.3mf|_chevilles\.stl|_petites_pieces\.3mf|_couleur\d+(_\d+)?\.3mf|_scaled\.stl)$",
     re.I,
 )
 NAME_OK = re.compile(r"^[^/\\\x00-\x1f<>:\"|?*]{1,120}$")

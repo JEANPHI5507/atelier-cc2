@@ -1101,6 +1101,8 @@ function renderColours() {
   if (sel) preview(sel, mapString());
   const used = new Set(Object.values(mapping)), top = Math.max(...used);
   $('mode-box').hidden = top < 2;
+  $('bycol-box').hidden = top < 2; if (top < 2) $('by-colour').checked = false;
+  $('bycol-note').hidden = !$('by-colour').checked;
   const opts = v => (cfg?.filaments || ['PLA']).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const left = s => { const g = stockLeft[s]; return g == null ? ''
     : `<div class="note" style="margin:3px 0 0${g < stockLow ? ';color:var(--bad)': ''}">il reste ~${Math.round(g)} g${g < stockLow ? ' · presque vide' : ''}</div>`; };
@@ -1192,6 +1194,7 @@ async function showCut() {
   } catch (e) { $('split-note').textContent = 'Découpe impossible : ' + e.message; }
 }
 $('height').oninput = sizeNote; $('split').onchange = sizeNote;
+$('by-colour').onchange = () => { $('bycol-note').hidden = !$('by-colour').checked; scheduleAdvice(); };
 
 /* large format: the plan is seen (coloured pieces, cut planes) before anything is sliced */
 let gfKey = '';
@@ -1257,6 +1260,7 @@ async function loadAdvice() {
   try {
     const a = await api(`/models/${encodeURIComponent(f.name)}/advice?${q}`);
     if (seq !== adviceSeq || sel !== f) return;
+    if ($('by-colour').checked) a.warnings = a.warnings.filter(w => w.key !== 'changements');   // each colour apart: no change left
     const n = a.warnings.length;
     box.className = 'advice ' + a.verdict;
     box.innerHTML = `<div class="ah"><span class="dot"></span>${n ? `Conseiller : ${n} point${n > 1 ? 's' : ''} à regarder` : 'Conseiller : rien à signaler, prêt à trancher'}</div>`
@@ -1265,7 +1269,9 @@ async function loadAdvice() {
     box.querySelectorAll('[data-orig]').forEach(b => b.onclick = () => select(files.find(x => x.name === b.dataset.orig)));
     box.querySelectorAll('[data-also]').forEach(b => b.onclick = () => {
       const [i, j] = b.dataset.also.split(':').map(Number);
-      if (a.warnings[i].also[j].action === 'defects') toggleDefects(b);
+      const act = a.warnings[i].also[j];
+      if (act.action === 'defects') toggleDefects(b);
+      if (act.fix) { applyFix(act.fix); b.textContent = '✓ Appliqué'; b.classList.add('done'); }
     });
     box.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => {
       const fix = a.warnings[+b.dataset.fix].fix;
@@ -1312,6 +1318,7 @@ function applyFix(fix) {
   if (fix.supports) { $('supports').value = fix.supports; $('supports').dispatchEvent(new Event('change')); }
   if (fix.orient) $('orient').checked = true;
   if (fix.split) { $('split').checked = true; }
+  if (fix.by_colour) { $('by-colour').checked = true; $('bycol-note').hidden = false; }
   if (fix.height_mm) $('height').value = fix.height_mm;
   if (fix.thick_layers) {   // the thickest layer profile on offer: fewer layers, so fewer colour changes
     const opts = [...$('quality').options], mm = o => parseFloat(o.value) || 0;
@@ -1773,7 +1780,7 @@ function prepBody() {
   const top = Math.max(...Object.values(mapping));
   return {
       mapping, filaments: Array.from({ length: top }, (_, i) => spools[i + 1] || 'PLA'), quality: $('quality').value,
-      infill: infillTouched ? +$('infill').value : null, supports: $('supports').value, plate_only: $('plate-only').checked, height_mm: +$('height').value || null, mode: printMode, split: $('split').checked, plate: $('plate').value || undefined, advanced: advValues(),
+      infill: infillTouched ? +$('infill').value : null, supports: $('supports').value, plate_only: $('plate-only').checked, height_mm: +$('height').value || null, mode: printMode, split: $('split').checked, by_colour: $('by-colour').checked && !$('bycol-box').hidden, plate: $('plate').value || undefined, advanced: advValues(),
       usage: printUsage, rotate: xform(), copies: Math.max(1, +$('copies').value || 1), orient: $('orient').checked,
       slot_colours: Object.keys(trays).length ? Object.fromEntries(Object.entries(trays).map(([k, t]) => [k, t.hex])) : null,
       palette: analysis?.palette || null,
@@ -1841,11 +1848,14 @@ function renderPieces(r) {
     <button class="btn ghost" data-send="upload" data-file="${esc(p.gcode[0])}" title="Envoyer à l'imprimante" ${ctx.control ? '' : 'disabled'}><svg class="i"><use href="#i-send"/></svg></button>
     <a class="btn ghost" href="/lab/api/models/${encodeURIComponent(p.gcode[0])}" download title="Télécharger"><svg class="i"><use href="#i-download"/></svg></a></div></div>`;
   const time = r.pieces.reduce((a, p) => a + durSec(p.time), 0) + (r.pins ? durSec(r.pins.time) : 0);
-  $('result').innerHTML = `<div class="result"><div class="stats"><div class="stat"><div class="v">${r.pieces.length}</div><div class="k">pièces</div></div>
+  $('result').innerHTML = `<div class="result"><div class="stats"><div class="stat"><div class="v">${r.pieces.length}</div><div class="k">${r.by_colour ? 'plateaux' : 'pièces'}</div></div>
     <div class="stat"><div class="v">${dur(time)}</div><div class="k">au total</div></div><div class="stat"><div class="v">${r.usage ? fmtG(r.usage.g) : r.total_m + ' m'}</div><div class="k">${r.usage ? 'filament · ' + euro(r.usage.eur) : 'filament'}</div></div></div>
     ${stockLines(r.usage)}
-    <p class="note">Coupes : ${r.planes.map(planTxt).join(', ')}. Imprime les pièces une par une, puis assemble-les avec les chevilles et un peu de colle.</p>
-    ${r.pieces.map((p, i) => row(`Pièce ${i + 1}`, p, `${sizeTxt(p.size_mm)} · `)).join('')}
+    ${r.by_colour ? '<p class="note">Un plateau par couleur, une seule bobine chacun : charge la couleur indiquée, imprime, puis passe au suivant. Colle les pièces à la fin.</p>'
+      : `<p class="note">Coupes : ${r.planes.map(planTxt).join(', ')}. Imprime les pièces une par une, puis assemble-les avec les chevilles et un peu de colle.</p>`}
+    ${r.pieces.map((p, i) => r.by_colour
+      ? row(`<span class="sw" style="background:${esc(p.colour)};display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px"></span>Bobine ${p.slot}${p.name.match(/_\d+$/) ? ' · plateau ' + p.name.match(/_(\d+)$/)[1] : ''}`, p, `${p.count} pièce${p.count > 1 ? 's' : ''} · ${p.size_mm ? sizeTxt(p.size_mm) + ' · ' : ''}`)
+      : row(`Pièce ${i + 1}`, p, `${sizeTxt(p.size_mm)} · `)).join('')}
     ${r.pins ? row(r.pins.small_pieces ? `Petites pièces (${r.pins.small_pieces}) + ${r.pins.count} chevilles` : `${r.pins.count} chevilles`, r.pins, r.pins.count ? `Ø ${r.pins.diameter_mm} × ${r.pins.length_mm} mm · ` : '') : ''}
     ${r.warnings.map(w => `<div class="warnline">⚠ ${esc(w)}</div>`).join('')}
     ${ctx.control ? '' : '<p class="note" style="margin:8px 0 0">Lecture seule : relance avec <code>cc2 --control dash</code> pour envoyer.</p>'}</div>`;

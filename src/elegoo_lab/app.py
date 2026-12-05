@@ -225,6 +225,7 @@ class PrepareIn(BaseModel):
     height_mm: float | None = None
     mode: str = printprep.DEFAULT_MODE
     split: bool = True
+    by_colour: bool = False  # each colour printed on its own plate, the pieces glued afterwards
     slot_colours: dict[int, str] | None = None  # colours of the spools really loaded
     palette: list[str | None] | None = (
         None  # repaint the model with these spool colours (slot 1 first)
@@ -1478,6 +1479,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 height_mm=body.height_mm,
                 mode=body.mode,
                 split=body.split,
+                by_colour=body.by_colour,
                 slot_colours=body.slot_colours,
                 plate=body.plate,
                 advanced=body.advanced,
