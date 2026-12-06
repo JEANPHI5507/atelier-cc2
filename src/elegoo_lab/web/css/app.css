@@ -1023,3 +1023,8 @@ body.mode-debutant .advanced { display: none !important; }
   /* impression en cours : sa carte passe avant la caméra (téléphone) */
   @media (max-width: 980px) { #pv-job:not(.idle) { order: -2; } }
   .vtools.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+
+  /* onglet Imprimante : cartes déplaçables */
+  .pv .card.dragging { opacity: .45; }
+  .pv .card.drop-target { outline: 2px dashed var(--acc); outline-offset: -2px; }
+  .pv .col { min-height: 80px; }

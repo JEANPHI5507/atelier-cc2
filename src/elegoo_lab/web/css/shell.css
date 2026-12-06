@@ -153,3 +153,47 @@
 .job-top-t { min-width: 0; }
 @media (max-width: 600px) { #pv-state, #pv-file { font-size: 18px; line-height: 1.25; } }
 #dash .hello #hello-name { max-width: 100%; }
+
+/* ---- grands écrans : tout tient dans la fenêtre, les cartes s'adaptent à sa taille ---- */
+@media (min-width: 1101px) {
+  #dash { overflow: hidden; padding: clamp(12px, 1.4vh, 22px); gap: clamp(10px, 1.6vh, 18px); }
+  #dash > * { min-height: 0; }
+  #dash .hello { flex: none; padding: clamp(10px, 1.8vh, 22px) 24px; }
+  #dash .hello h1 { font-size: clamp(20px, 2.6vh, 28px); }
+  #dash .ring-wrap, #dash .ring { width: clamp(56px, 8vh, 92px); height: clamp(56px, 8vh, 92px); }
+  #dash .kpis { flex: none; gap: clamp(10px, 1.6vh, 18px); }
+  #dash .kpi { padding: clamp(10px, 1.8vh, 20px) 20px; gap: clamp(4px, 1vh, 10px); }
+  #dash .kpi-v { font-size: clamp(24px, 3.6vh, 38px); }
+  #dash .spool svg { width: clamp(32px, 4.6vh, 52px); height: clamp(32px, 4.6vh, 52px); }
+  #dash .grid { flex: 1; min-height: 0; gap: clamp(10px, 1.6vh, 18px); grid-template-columns: 2fr 1.2fr 1fr 1fr; grid-template-rows: minmax(0, 1fr); }
+  #dash .view3d { grid-column: auto; }
+  #dash .grid > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  #dash .plate, #dash .cam-view { flex: 1; height: auto; min-height: 0; }
+  #dash .qlist, #dash .flist { flex: 1; min-height: 0; overflow: auto; }
+}
+/* fenêtre plus étroite : 2 colonnes, 2 rangées, toujours dans la hauteur de la fenêtre */
+@media (min-width: 601px) and (max-width: 1500px) and (min-height: 600px) {
+  #dash .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  #dash { overflow: hidden; }
+  #dash .grid { flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  #dash .view3d { grid-column: auto; }
+  #dash .grid > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  #dash .plate, #dash .cam-view { flex: 1; height: auto; min-height: 0; }
+  #dash .qlist, #dash .flist { flex: 1; min-height: 0; overflow: auto; }
+}
+
+/* caméra : toute l'image visible (pas de recadrage), carte plus large ; listes sans défilement horizontal */
+#dash .cam-view { background: #050607; }
+#dash .cam-view img { object-fit: contain !important; }
+#dash .qlist, #dash .flist { overflow-x: hidden; }
+#dash .qlist li, #dash .flist li { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 1101px) {
+  #dash .grid { grid-template-columns: 1.5fr 1.7fr 0.9fr 1fr; }
+}
+
+/* cartes déplaçables */
+#dash .card.dragging { opacity: .45; }
+#dash .card.drop-target { outline: 2px dashed var(--acc); outline-offset: -2px; }
+#dash .card:hover { transform: none; }
