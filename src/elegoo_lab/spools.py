@@ -17,6 +17,7 @@ from . import catalog, colors, slicer
 
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 FAR_DE = 25.0  # beyond this ΔE the closest spool is visibly another colour
+DISTINCT_DE = 12.0  # two model colours further apart are meant to differ (colors.analyze already fused closer shades)
 LOW_TEMP = {"PLA", "PLA+", "PLA-CF", "TPU"}  # materials printed around 190-230 °C
 # the printer's colour palette is coarse (pure red is ΔE 33 from a Christmas red): a typed-in spool is
 # one of the user's own when that one is near enough and clearly nearer than the next one
@@ -238,7 +239,7 @@ def merged(
 ) -> list[dict[str, Any]]:
     """Model colours (2 % or more) that would vanish if the model were repainted with the spools: their
     closest spool is also the closest of another model colour that sits nearer to it, and the two
-    colours look clearly different (ΔE > FAR_DE). Each entry: the colour, the one keeping the spool, the spool."""
+    colours look clearly different (ΔE > DISTINCT_DE). Each entry: the colour, the one keeping the spool, the spool."""
     big = [c for c in model_colours if c["share"] >= 2]
     if not trays or len(big) < 2:
         return []
@@ -253,7 +254,7 @@ def merged(
             for j in range(len(big))
             if j != i and near[j] == near[i] and de[j, near[j]] < de[i, near[i]]
         ]
-        rivals = [j for j in rivals if np.linalg.norm(lab[i] - lab[j]) > FAR_DE]
+        rivals = [j for j in rivals if np.linalg.norm(lab[i] - lab[j]) > DISTINCT_DE]
         if rivals:
             out.append({"colour": c, "keeps": big[rivals[0]], "tray": trays[int(near[i])]})
     return out
@@ -261,13 +262,20 @@ def merged(
 
 def merged_warnings(lost: list[dict[str, Any]]) -> list[str]:
     """Plain-French warnings for merged(): the colours are kept apart, the user picks the spools."""
-    return [
-        f"{_le(colour_name(m['colour']['hex'])).capitalize()} du modèle ({m['colour']['share']:.0f} %) irait sur la "
-        f"même bobine que {_le(colour_name(m['keeps']['hex']))} ({m['tray'].get('filament_name') or m['tray']['color']}, bobine {m['tray']['pos'] + 1}) "
-        f"et disparaîtrait : les couleurs du modèle sont gardées séparées. Choisis la bobine de chaque couleur, "
-        f"ou charge {_du(colour_name(m['colour']['hex']))}."
-        for m in lost
-    ]
+    out = []
+    for m in lost:
+        lost_hex, keep_hex = m["colour"]["hex"], m["keeps"]["hex"]
+        name, other = colour_name(lost_hex), colour_name(keep_hex)
+        same = name == other  # two greens: the hex codes tell them apart
+        mine = _le(name) + (f" {lost_hex}" if same else "")
+        theirs = _le(other) + (f" {keep_hex}" if same else "")
+        out.append(
+            f"{mine[0].upper()}{mine[1:]} du modèle ({m['colour']['share']:.0f} %) irait sur la même bobine que "
+            f"{theirs} ({m['tray'].get('filament_name') or m['tray']['color']}, bobine {m['tray']['pos'] + 1}) "
+            f"et disparaîtrait : les couleurs du modèle sont gardées séparées. Choisis la bobine de chaque couleur, "
+            f"ou charge {_du(name)}{f' ({lost_hex})' if same else ''}."
+        )
+    return out
 
 
 def far_colours(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) -> list[str]:

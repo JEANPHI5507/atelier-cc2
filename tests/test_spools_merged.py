@@ -34,3 +34,16 @@ def test_shades_of_one_colour_may_share_a_spool():
         {"index": 2, "hex": "#F2C030", "share": 40.0},
     ]
     assert spools.merged(shades, TRAYS) == []
+
+
+def test_two_greens_of_a_two_tone_ice_stay_apart():
+    """Adventure Companions citron vert-pomme: apple green and lime are ΔE 20 apart, both nearest the light green spool."""
+    greens = [
+        {"index": 1, "hex": "#62BB3E", "share": 54.5},
+        {"index": 2, "hex": "#A5D846", "share": 45.5},
+    ]
+    lost = spools.merged(greens, TRAYS)
+    assert [m["colour"]["hex"] for m in lost] == ["#62BB3E"]
+    assert len(set(spools.match(greens, TRAYS)["mapping"].values())) == 2
+    w = spools.merged_warnings(lost)[0]
+    assert "#62BB3E" in w and "#A5D846" in w
