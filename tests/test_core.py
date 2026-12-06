@@ -1145,7 +1145,10 @@ def test_web_refuses_other_sites(web):
     assert ok.status_code == 200
     assert ok.json()["name"] == "a.stl"
     again = client.post("/lab/api/models", files={"file": ("a.stl", stl)})  # CLI/scripts: no Origin
-    assert again.json()["name"] == "a (2).stl"  # no silent overwrite
+    assert again.json()["existing"] == ["a.stl"]  # the same file again: no second copy
+    other = trimesh.creation.box((12, 10, 10)).export(file_type="stl")
+    renamed = client.post("/lab/api/models", files={"file": ("a.stl", other)})
+    assert renamed.json()["name"] == "a (2).stl"  # no silent overwrite
     assert (
         client.get("/lab/api/models/..%2F..%2Fconfig.toml").status_code == 404
     )  # stays in the library
@@ -1278,6 +1281,8 @@ def test_the_assistant_runs_on_the_local_cli(web, monkeypatch):
     # round 2 resumes the CLI session instead of resending the whole fiche and history
     assert calls[1][calls[1].index("--resume") + 1] == "S1"
     assert "--system-prompt-file" not in calls[1]
+    # vibe refuses --thinking / --model on a resumed session ("only applies to a new session"): new runs only
+    assert "--thinking" in calls[0] and "--thinking" not in calls[1] and "--model" not in calls[1]
     # headless mode: the native tools are off (the workshop does the files itself), MCP (Blender…) stays approved
     off = {t: i for i, t in enumerate(calls[0])}
     assert "bash" in calls[0]
@@ -6260,3 +6265,1185 @@ def test_design_maquette_all_tabs_assets():
     tab = (web / "tableau.html").read_text(encoding="utf-8")
     assert ".card:hover { transform: translateY(-3px)" in tab  # page tableau.html
     assert ".btn:hover:not(:disabled) { transform: translateY(-1px); }" in tab
+
+
+# --- large format: cut with forbidden zones, plan, assistant tools -----------------------------------
+
+
+def _figure(path, height=300.0):
+    """A 300 mm 'figure': wide body, thin neck (z 180-210), wide head. Returns the STL path."""
+    body = trimesh.creation.box((80, 80, 180))
+    body.apply_translation((0, 0, 90))
+    neck = trimesh.creation.cylinder(radius=10, height=30, sections=48)
+    neck.apply_translation((0, 0, 195))
+    head = trimesh.creation.box((70, 70, 90))
+    head.apply_translation((0, 0, 255))
+    trimesh.boolean.union([body, neck, head], engine="manifold").export(path)
+    return path
+
+
+def test_cut_avoids_forbidden_zone_and_reports_a_forced_one():
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    m = trimesh.creation.box((60, 60, 300))
+    m.apply_translation((0, 0, 150))
+    m = m.subdivide().subdivide()
+    v, f = np.asarray(m.vertices), np.asarray(m.faces)
+    slots = np.ones(len(f), int)
+    free = cut.cut(v, f, slots)
+    zone = ((-cut.INF, -cut.INF, 100.0), (cut.INF, cut.INF, 200.0))  # Z from the base
+    res = cut.cut(v, f, slots, forbidden=[zone])
+    assert res.planes and not any(a["bloquante"] for a in res.alerts)
+    assert all(not 100 <= p <= 200 for a, p in res.planes if a == 2)
+    assert free.planes != res.planes
+    # a zone over the whole height leaves no admissible cut: the forced cut is reported, blocking
+    allz = ((-cut.INF, -cut.INF, 0.0), (cut.INF, cut.INF, 300.0))
+    forced = cut.cut(v, f, slots, forbidden=[allz])
+    assert any(a["type"] == "zone_interdite" and a["bloquante"] for a in forced.alerts)
+
+
+def test_cut_alerts_for_big_small_and_pinless_pieces():
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    big = cut.Piece(
+        "grosse",
+        np.array([[0, 0, 0], [300, 300, 300.0], [1, 1, 1]]),
+        np.zeros((1, 3), int),
+        np.ones(1, int),
+    )
+    small = cut.Piece(
+        "mini",
+        np.array([[0, 0, 0], [5, 5, 5.0], [1, 1, 1]]),
+        np.zeros((1, 3), int),
+        np.ones(1, int),
+    )
+    kinds = {a["type"]: a["bloquante"] for a in cut.check_pieces([big, small], 246.0)}
+    assert kinds == {"trop_grande": True, "trop_petite": False}
+    assert cut.fits([250, 200, 100], 246.0)
+    assert not cut.fits([300, 100, 100], 246.0)
+    assert not cut.fits([250, 250, 100], 246.0)
+    # a bar too thin for any dowel is still cut, with a warning
+    bar = trimesh.creation.box((8, 8, 300)).subdivide()
+    res = cut.cut(np.asarray(bar.vertices), np.asarray(bar.faces), np.ones(len(bar.faces), int))
+    assert res.planes and res.pin_count == 0
+    assert any(a["type"] == "sans_cheville" for a in res.alerts)
+
+
+def test_orient_best_pose_fits_the_plate_or_says_none():
+    import numpy as np
+
+    from elegoo_lab import orient
+
+    box = trimesh.creation.box((80, 80, 200))
+    v, f = np.asarray(box.vertices), np.asarray(box.faces)
+    p = orient.best_pose(v, f, 246.0)
+    assert p is not None and max(p["size_mm"][:2]) <= 246.0
+    assert abs(p["vertices"].min(axis=0)).max() < 1e-6  # laid on the plate
+    huge = trimesh.creation.box((300, 300, 300))
+    assert orient.best_pose(np.asarray(huge.vertices), np.asarray(huge.faces), 246.0) is None
+
+
+def test_grandformat_zones_and_height_limits(tmp_path):
+    import pytest
+
+    from elegoo_lab import cut, grandformat
+
+    z = grandformat.parse_zones(
+        [
+            {"axe": "z", "de": 190, "a": 150},
+            {"boite": [[10, 10, 10], [0, 0, 0]]},
+            {"point": [1, 2, 3], "rayon": 5},
+        ]
+    )
+    assert z[0] == ((-cut.INF, -cut.INF, 150.0), (cut.INF, cut.INF, 190.0))
+    assert z[1] == ((0, 0, 0), (10, 10, 10)) and z[2] == ((-4, -3, -2), (6, 7, 8))
+    for bad in ({"axe": "W", "de": 1, "a": 2}, {"x": 1}, {"boite": [[1, 2], [3, 4]]}, "zone"):
+        with pytest.raises(ValueError, match="zone"):
+            grandformat.parse_zones([bad])
+    src = _figure(tmp_path / "fig.stl")
+    for h in (5, 2000):
+        with pytest.raises(ValueError, match="hauteur finale"):
+            grandformat.plan(src, h)
+    assert grandformat.seconds("1d 2h 3m 4s") == 93784 and grandformat.seconds("5m 2s") == 302
+    assert grandformat.seconds(None) == 0 and grandformat.seconds("n'importe quoi") == 0
+
+
+def test_grandformat_plan_resizes_cuts_and_respects_zones(tmp_path):
+    from elegoo_lab import grandformat
+
+    src = _figure(tmp_path / "fig.stl")
+    p = grandformat.plan(src, 300)
+    assert p["ok"] and p["taille_mm"][2] == 300.0 and len(p["pieces"]) == 2 and p["chevilles"] >= 1
+    assert all(x["pose"] and max(x["taille_posee_mm"][:2]) <= 246 for x in p["pieces"])
+    big = grandformat.plan(src, 600)  # twice the size: more pieces, every one fits the plate
+    assert big["ok"] and len(big["pieces"]) > len(p["pieces"])
+    assert all(max(x["taille_posee_mm"][:2]) <= 246 for x in big["pieces"])
+    banned = grandformat.plan(src, 300, [{"axe": "Z", "de": 170, "a": 215}])
+    assert all(not 170 <= x["mm"] <= 215 for x in banned["plans"] if x["axe"] == "Z")
+    stuck = grandformat.plan(src, 300, [{"axe": "Z", "de": 0, "a": 300}])
+    assert not stuck["ok"] and any(a["bloquante"] for a in stuck["alertes"])
+    with __import__("pytest").raises(ValueError, match="plan à corriger"):
+        grandformat.executer(src, 300, [{"axe": "Z", "de": 0, "a": 300}])
+    s, glb = grandformat.preview(src, 300)
+    assert s["pieces"] and glb[:4] == b"glTF"
+
+
+def test_assistant_couper_and_grand_format_tools(tmp_path, monkeypatch):
+    from elegoo_lab import assistant, config, grandformat
+
+    assert {"couper", "grand_format"} <= set(assistant.SCHEMAS) <= set(assistant.PROPS)
+    lib = config.MODELS_DIR
+    _figure(lib / "fig.stl")
+    r = assistant.run_tool("couper", {"hauteur": 300}, "fig.stl")
+    assert r["tient_sur_le_plateau"] and len(r["pieces"]) == 2 and r["plans_de_coupe"]
+    r = assistant.run_tool(
+        "grand_format",
+        {"hauteur": 300, "interdites": [{"axe": "Z", "de": 170, "a": 215}]},
+        "fig.stl",
+    )
+    assert all(not 170 <= x["mm"] <= 215 for x in r["plans_de_coupe"])
+    assert "hauteur" in assistant.run_tool("grand_format", {}, "fig.stl")["erreur"]
+    assert "zone" in assistant.run_tool("couper", {"interdites": [{"x": 1}]}, "fig.stl")["erreur"]
+    seen = {}
+
+    def fake_exec(src, h, zones, biais, vision, **kw):
+        seen.update(h=h, zones=zones, biais=biais, vision=vision, **kw)
+        return {"bilan": {"pieces": 2}, "gcode": ["a.gcode"], "alertes": [], "avertissements": []}
+
+    monkeypatch.setattr(grandformat, "executer", fake_exec)
+    r = assistant.run_tool(
+        "grand_format", {"hauteur": 300, "trancher": True, "remplissage": 150}, "fig.stl"
+    )
+    assert r["bilan"]["pieces"] == 2 and seen["h"] == 300 and seen["infill"] == 100
+    assert seen["biais"] is True
+    assistant.run_tool(
+        "grand_format", {"hauteur": 300, "trancher": True, "biais": False}, "fig.stl"
+    )
+    assert seen["biais"] is False
+
+
+def test_grand_format_api(web):
+    client, lib = web
+    _figure(lib / "fig.stl")
+    r = client.get("/lab/api/models/fig.stl/grand-format", params={"hauteur": 300})
+    assert r.status_code == 200 and r.json()["ok"] and len(r.json()["pieces"]) == 2
+    zones = '[{"axe":"Z","de":170,"a":215}]'
+    r = client.get(
+        "/lab/api/models/fig.stl/grand-format", params={"hauteur": 300, "interdites": zones}
+    )
+    assert r.status_code == 200
+    assert (
+        client.get("/lab/api/models/fig.stl/grand-format", params={"hauteur": 5}).status_code == 422
+    )
+    assert (
+        client.get(
+            "/lab/api/models/fig.stl/grand-format", params={"hauteur": 300, "interdites": "{"}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get("/lab/api/models/rien.stl/grand-format", params={"hauteur": 300}).status_code
+        == 404
+    )
+    g = client.get("/lab/api/models/fig.stl/grand-format.glb", params={"hauteur": 300})
+    assert g.status_code == 200 and g.content[:4] == b"glTF"
+    blocked = client.post(
+        "/lab/api/models/fig.stl/grand-format/trancher",
+        json={"hauteur": 300, "interdites": [{"axe": "Z", "de": 0, "a": 300}]},
+    )
+    assert blocked.status_code == 422 and "plan à corriger" in blocked.json()["detail"]
+
+
+@pytest.mark.slicing
+def test_grand_format_slices_every_piece_and_gives_the_balance(tmp_path):
+    from elegoo_lab import config, grandformat
+
+    src = _figure(config.MODELS_DIR / "fig.stl")
+    r = grandformat.executer(src, 300)
+    b = r["bilan"]
+    assert b["pieces"] == 2 and b["filament_g"] > 0 and b["cout_eur"] > 0 and b["duree_s"] > 0
+    assert b["chevilles"] >= 1 and len(r["gcode"]) >= 3  # two pieces + the dowels' plate
+    assert all((config.MODELS_DIR / g).exists() for g in r["gcode"])
+
+
+def test_cut_thin_wall_and_no_cut_needed():
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    # nothing to cut: one piece, no plane, no alert
+    small = trimesh.creation.box((40, 40, 40))
+    res = cut.cut(np.asarray(small.vertices), np.asarray(small.faces), np.ones(12, int))
+    assert len(res.pieces) == 1 and not res.planes and not res.alerts
+    # a spindle narrowing fast on both sides of the cut: the hole stays inside the material at 5 mm
+    # but its wall is thinner than MIN_WALL_MM, so the dowel is kept and the thin wall is reported
+    spindle = trimesh.creation.revolve(np.array([[0, 1.7], [6.0, 15.0], [0, 28.3]]), sections=48)
+    res = cut.cut(
+        np.asarray(spindle.vertices),
+        np.asarray(spindle.faces),
+        np.ones(len(spindle.faces), int),
+        max_mm=20.0,
+        smart=False,
+    )
+    assert res.pin_count == 1 and res.pin_depths == [cut.PIN_DEPTH_SHORT]
+    assert any(a["type"] == "paroi_mince" for a in res.alerts)
+    # best_planes keeps its old contract: even spacing when no admissible sequence exists
+    solid = cut._to_manifold(np.asarray(small.vertices), np.asarray(small.faces))
+    assert cut.best_planes(solid, 2, 3, 20.0) == cut._even(solid, 2, 3)
+
+
+def test_grandformat_cache_edges_and_unposable_piece(tmp_path, monkeypatch):
+    import pytest
+
+    from elegoo_lab import grandformat, orient
+
+    src = _figure(tmp_path / "fig.stl")
+    with pytest.raises(ValueError, match="zone"):
+        grandformat.parse_zones([{"point": [1, 2]}])
+    for h in range(300, 320):  # more plans than the cache keeps
+        grandformat.plan(src, h)
+    assert len(grandformat._cache) <= 16
+    monkeypatch.setattr(orient, "best_pose", lambda v, f, m: None)
+    p = grandformat.plan(src, 330)
+    assert not p["ok"] and any("six poses" in a["message"] for a in p["alertes"])
+
+
+def test_grand_format_api_zones_must_be_a_list(web):
+    client, lib = web
+    _figure(lib / "fig.stl")
+    r = client.get(
+        "/lab/api/models/fig.stl/grand-format", params={"hauteur": 300, "interdites": "5"}
+    )
+    assert r.status_code == 422 and "liste" in r.json()["detail"]
+    r = client.get("/lab/api/models/fig.stl/grand-format.glb", params={"hauteur": 5})
+    assert r.status_code == 422
+
+
+@pytest.mark.slicing
+def test_grand_format_api_slices(web):
+    client, lib = web
+    _figure(lib / "fig.stl")
+    r = client.post("/lab/api/models/fig.stl/grand-format/trancher", json={"hauteur": 300})
+    assert r.status_code == 200, r.text
+    assert r.json()["bilan"]["pieces"] == 2 and r.json()["gcode"]
+
+
+# --- slanted cut planes ------------------------------------------------------------------------------
+
+
+def _slanted_neck():
+    """Two blocks joined by a neck leaning 30° toward +Y: the narrowest section is across the neck."""
+    import math
+
+    import numpy as np
+
+    low = trimesh.creation.box((80, 80, 80))
+    low.apply_translation((0, 0, 40))
+    d = np.array([0, math.sin(math.radians(30)), math.cos(math.radians(30))])
+    neck = trimesh.creation.cylinder(radius=10, height=200, sections=48)
+    neck.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], d))
+    neck.apply_translation(np.array([0, 0, 80]) + d * 100)
+    up = trimesh.creation.box((80, 80, 80))
+    up.apply_translation(np.array([0, 0, 80]) + d * 200 + [0, 0, 40])
+    return trimesh.boolean.union([low, neck, up], engine="manifold")
+
+
+def test_plane_geometry_and_zone_hits():
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    p = cut.make_plane(2, 100.0, 1, 30.0, np.array([0.0, 10.0, 0.0]))
+    n = p.normal()
+    assert np.allclose(n, [0, 0.5, 0.8660254]) and abs(np.linalg.norm(n) - 1) < 1e-9
+    assert p.pos == pytest.approx((100 - 0.5 * 10) / 0.8660254)
+    assert "∠+30" in p.label(np.zeros(3)) and "Y" in p.label(np.zeros(3))
+    flat = cut.make_plane(1, 50.0, -1, 0.0, np.zeros(3))
+    assert (
+        flat.normal().tolist() == [0, 1, 0]
+        and flat.pos == flat.d == 50.0
+        and "∠" not in flat.label(np.zeros(3))
+    )
+    box = ((-cut.INF, -cut.INF, 100.0), (cut.INF, cut.INF, 120.0))
+    d = np.array([50.0, 95.0, 125.0, 200.0])
+    # a band over the whole of X and Y is crossed by every slanted plane (it climbs across the model)
+    assert cut._hits(n, d, [box]).all()
+    small = ((-5.0, -5.0, 100.0), (5.0, 5.0, 120.0))  # n.x over this box runs from 84.1 to 106.4
+    assert cut._hits(n, d, [small]).tolist() == [False, True, False, False]
+    assert cut._hits(n, np.array([90.0, 100.0]), [small]).tolist() == [True, True]
+
+
+def test_oblique_cut_goes_through_the_slanted_neck():
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    m = _slanted_neck()
+    v, f = np.asarray(m.vertices), np.asarray(m.faces)
+    slots = np.ones(len(f), int)
+    plain = cut.cut(v, f, slots)
+    assert all(c.angle == 0 for c in plain.cuts)
+    res = cut.cut(v, f, slots, oblique=True)
+    (c,) = res.cuts
+    assert (
+        c.angle in (15.0, 30.0) and c.lean == 1 and c.angle > 0
+    )  # leaning with the neck, toward +Y
+    assert res.pin_count >= 1 and len(res.pieces) == 2
+    for p in res.pieces:
+        assert trimesh.Trimesh(p.vertices, p.faces, process=False).is_watertight
+        assert cut.fits(np.ptp(p.vertices, axis=0), 246.0)
+    assert not any(a["bloquante"] for a in res.alerts)
+    # the slanted cut really is cheaper than the aligned one through the same neck
+    solid = cut._to_manifold(v, f)
+    aligned = cut._aligned_cost(solid, 2, 2, 246.0, [])
+    slanted = cut._slanted(
+        solid,
+        2,
+        2,
+        246.0,
+        [],
+        1,
+        c.angle,
+        (np.array(solid.bounding_box()[:3]) + solid.bounding_box()[3:]) / 2,
+    )
+    assert aligned and slanted and slanted[1] < cut.OBLIQUE_GAIN * aligned[1]
+
+
+def test_oblique_falls_back_to_aligned_cuts_when_a_piece_stays_too_big(monkeypatch):
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    m = _slanted_neck()
+    v, f = np.asarray(m.vertices), np.asarray(m.faces)
+    real = cut.check_pieces
+    seen = []
+
+    def strict(pieces, max_mm):  # pretend every slanted result leaves a piece too big
+        out = real(pieces, max_mm)
+        seen.append(1)
+        return [*out, cut.alert("trop_grande", "x", blocking=True)] if len(seen) == 1 else out
+
+    monkeypatch.setattr(cut, "check_pieces", strict)
+    res = cut.cut(v, f, np.ones(len(f), int), oblique=True)
+    assert all(c.angle == 0 for c in res.cuts)
+    assert any(a["type"] == "biais_abandonne" for a in res.alerts)
+
+
+def test_grand_format_reports_the_lean_and_can_turn_it_off(tmp_path):
+    import numpy as np
+
+    from elegoo_lab import grandformat
+
+    src = tmp_path / "cou.stl"
+    _slanted_neck().export(src)
+    on = grandformat.plan(src, 333)
+    off = grandformat.plan(src, 333, biais=False)
+    assert on["plans"][0]["angle"] > 0 and on["plans"][0]["vers"] == "Y"
+    assert "angle" not in off["plans"][0]
+    assert on["ok"] and off["ok"]
+    _, glb = grandformat.preview(src, 333)
+    assert glb[:4] == b"glTF"
+    assert np.isclose(grandformat.plan(src, 333)["taille_mm"][2], 333.0, atol=1)
+
+
+# --- vision: numbered candidate cuts, vibe's choice, checked again by the code ---------------------------
+
+
+def _neck_file(tmp_path):
+    src = tmp_path / "cou.stl"
+    _slanted_neck().export(src)
+    return src
+
+
+def test_candidates_are_numbered_drawn_and_include_the_codes_plan(tmp_path):
+    import numpy as np
+    from PIL import Image
+
+    from elegoo_lab import cut, grandformat, visioncoupe
+
+    src = _neck_file(tmp_path)
+    v, f, slots = grandformat._solid(src, 333)
+    res = cut.cut(v, f, slots, oblique=True)
+    cands, needs = cut.candidates(v, f, oblique=True, include=res.cuts)
+    assert needs == {2: 2} and len(cands) >= 3
+    assert all(c in [x.plane for x in cands] for c in res.cuts)  # the code's own choice is on offer
+    assert any(c.plane.angle for c in cands)  # and slanted ones
+    assert [c.plane.pos for c in cands] == sorted(c.plane.pos for c in cands)
+    numbered = visioncoupe.number(cands)
+    paths = visioncoupe.render(v, f, numbered, tmp_path)
+    assert [p.name for p in paths] == ["coupes_face.png", "coupes_cote.png"]
+    im = np.asarray(Image.open(paths[1]).convert("RGB"))
+    assert im.shape == (720, 720, 3)
+    red = visioncoupe.COLOURS[0]
+    assert (
+        np.abs(im.astype(int) - red).sum(axis=2) < 30
+    ).sum() > 200  # candidate 1's coloured line is there
+    text = visioncoupe.prompt(numbered, paths, 333, needs, np.zeros(3), "")
+    assert "1 coupe(s) sur l'axe Z" in text and str(paths[0]) in text and '"choix"' in text
+
+
+def test_vision_reply_validation():
+    import numpy as np
+
+    from elegoo_lab import cut, visioncoupe
+
+    def cand(axis, pos, lean=-1, angle=0.0):
+        return cut.Candidate(cut.make_plane(axis, pos, lean, angle, np.zeros(3)), 100.0, 1, 100.0)
+
+    nb = visioncoupe.number(
+        [cand(2, 80), cand(2, 160), cand(2, 200, 1, 15.0), cand(0, 50), cand(2, 240)]
+    )
+    prefer, avoid, why = visioncoupe.validate(
+        {"choix": [2], "refus": [{"id": 1, "raison": "x"}, 4, {"id": 2}]}, nb
+    )
+    assert why == "" and [p.pos for p in prefer] == [160]
+    assert [p.pos for p in avoid] == [80, 50]  # a plane both chosen and refused counts as chosen
+    both, _, _ = visioncoupe.validate(
+        {"choix": ["1", 2, 2]}, nb
+    )  # numbers as text, duplicates ignored
+    assert [p.pos for p in both] == [80, 160]
+    mixed, _, _ = visioncoupe.validate(
+        {"choix": [3, 1, 4]}, nb
+    )  # parallel cuts per axis: the first decides
+    assert [round(p.d) for p in mixed] == [200, 50]
+    for reply, needle in (
+        ({}, "choix"),
+        ({"choix": []}, "choix"),
+        ({"choix": ["x"]}, "illisible"),
+        ({"choix": [9]}, "n'existe pas"),
+    ):
+        got = visioncoupe.validate(reply, nb)
+        assert got[:2] == ([], []) and needle in got[2], (reply, got)
+
+
+def test_wishes_steer_the_search_but_never_break_the_plate_limit():
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    m = trimesh.creation.box((60, 60, 400))
+    m.apply_translation((0, 0, 200))
+    sub = m.subdivide()
+    v, f = np.asarray(sub.vertices), np.asarray(sub.faces)
+    slots = np.ones(len(f), int)
+    centre = np.array([0.0, 0.0, 200.0])
+    plain = cut.cut(v, f, slots)
+    want = cut.make_plane(2, 190.0, -1, 0.0, centre)
+    liked = cut.cut(v, f, slots, prefer=[want])
+    assert abs(liked.planes[0][1] - 190) <= cut.PREFER_MM and len(liked.pieces) == 2
+    assert not any(a["bloquante"] for a in liked.alerts)
+    far = cut.make_plane(2, 100.0, -1, 0.0, centre)  # would leave a piece of 300 mm: not honoured
+    kept = cut.cut(v, f, slots, prefer=[far])
+    assert abs(kept.planes[0][1] - 100) > cut.PREFER_MM and not any(
+        a["bloquante"] for a in kept.alerts
+    )
+    away = cut.cut(v, f, slots, avoid=[cut.make_plane(2, plain.planes[0][1], -1, 0.0, centre)])
+    assert abs(away.planes[0][1] - plain.planes[0][1]) >= cut.AVOID_MM
+    slanted = cut.make_plane(2, 200.0, 0, 15.0, centre)
+    lean = cut.cut(v, f, slots, prefer=[slanted])
+    assert lean.cuts[0].angle == 15.0 and lean.cuts[0].lean == 0
+
+
+def test_grand_format_with_vision_follows_wishes_and_falls_back(tmp_path, monkeypatch):
+    from elegoo_lab import grandformat, visioncoupe
+
+    src = _neck_file(tmp_path)
+    code_only = grandformat.plan(src, 333, vision=False)
+    assert "vision" not in code_only
+
+    def reply_with(ids, refus=(), **extra):
+        return lambda text, workdir: (
+            {
+                "modele": "un pion",
+                "choix": ids,
+                "refus": [{"id": i, "raison": "r"} for i in refus],
+                "commentaire": "ok",
+                **extra,
+            },
+            "",
+        )
+
+    monkeypatch.setattr(
+        visioncoupe, "ask", reply_with([4], refus=[2, 3])
+    )  # Z = 158: feasible, not the code's 166
+    p = grandformat.plan(src, 333, vision=True)
+    assert (
+        p["vision"]["utilisee"]
+        and p["vision"]["choix"] == [4]
+        and p["vision"]["commentaire"] == "ok"
+    )
+    assert p["vision"]["gardees"] == 1 == p["vision"]["voulues"]
+    assert p["ok"] and len(p["pieces"]) == 2 and p["plans"][0]["mm"] != code_only["plans"][0]["mm"]
+    planes = grandformat.chosen_planes(src, 333, vision=True)
+    assert planes and len(planes) == 1
+    s, glb = grandformat.preview(
+        src, 333, vision=True
+    )  # the picture shows the plan the vision steered
+    assert glb[:4] == b"glTF" and s["vision"]["utilisee"]
+    # an unreadable reply: the code's plan stands, with the reason
+    monkeypatch.setattr(visioncoupe, "ask", lambda text, workdir: ({}, "le CLI n'a pas répondu"))
+    p = grandformat.plan(src, 333, vision=True, biais=False)
+    assert not p["vision"]["utilisee"] and "n'a pas répondu" in p["vision"]["repli"]
+    assert grandformat.chosen_planes(src, 333, vision=True, biais=False) is None
+    assert p["plans"] == grandformat.plan(src, 333, biais=False)["plans"]
+    # a wish no plan on the plate can honour: the plan still fits, and the reply says it was not followed
+    big = trimesh.creation.box((60, 60, 600))
+    big.apply_translation((0, 0, 300))
+    big_src = tmp_path / "grand.stl"
+    big.export(big_src)
+    monkeypatch.setattr(visioncoupe, "ask", reply_with([1]))
+    q = grandformat.plan(big_src, 600, vision=True)
+    assert q["ok"] and not any(a["bloquante"] for a in q["alertes"])
+    assert q["vision"]["voulues"] == 1 and (
+        q["vision"]["utilisee"] or "plateau" in q["vision"]["repli"]
+    )
+
+
+def test_vision_call_uses_the_configured_model_and_reads_files_only(tmp_path, monkeypatch):
+    import subprocess
+
+    from elegoo_lab import assistant, config, visioncoupe
+
+    monkeypatch.setattr(assistant, "cli_bin", lambda: "/usr/bin/vibe")
+    seen = {}
+
+    def fake_run(args, **kw):
+        seen["args"], seen["cwd"] = args, kw["cwd"]
+        msg = [
+            {
+                "role": "assistant",
+                "type": "message",
+                "content": [{"text": '```json\n{"choix": [1]}\n```'}],
+            }
+        ]
+        return subprocess.CompletedProcess(args, 0, stdout=__import__("json").dumps(msg), stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert visioncoupe.settings() == {}
+    reply, err = visioncoupe.ask("décris", tmp_path)
+    assert reply == {"choix": [1]} and err == ""
+    a = seen["args"]
+    assert (
+        a[a.index("--enabled-tools") + 1] == "read_file"
+        and "--model" not in a
+        and seen["cwd"] == str(tmp_path)
+    )
+    config.CONFIG_FILE.write_text('[vision]\nmodele = "pixtral"\ndelai_s = 30\n')
+    visioncoupe.ask("x", tmp_path)
+    assert seen["args"][seen["args"].index("--model") + 1] == "pixtral"
+    monkeypatch.setattr(assistant, "cli_bin", lambda: None)
+    assert "introuvable" in visioncoupe.ask("x", tmp_path)[1]
+    monkeypatch.setattr(assistant, "cli_bin", lambda: "/usr/bin/vibe")
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 1, stdout="", stderr="401 unauthorized"),
+    )
+    assert "vibe login" in visioncoupe.ask("x", tmp_path)[1]
+
+    def slow(*a, **k):
+        raise subprocess.TimeoutExpired("vibe", 1)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    assert "n'a pas répondu" in visioncoupe.ask("x", tmp_path)[1]
+
+
+def test_explicit_planes_are_cut_and_checked():
+    import numpy as np
+
+    from elegoo_lab import cut
+
+    m = trimesh.creation.box((60, 60, 300))
+    m.apply_translation((0, 0, 150))
+    v, f = np.asarray(m.subdivide().vertices), np.asarray(m.subdivide().faces)
+    slots = np.ones(len(f), int)
+    centre = np.array([0.0, 0.0, 150.0])
+    one = cut.cut(v, f, slots, planes=[cut.make_plane(2, 100.0, -1, 0.0, centre)])
+    assert [round(p) for _, p in one.planes] == [100] and len(one.pieces) == 2
+    far = cut.cut(v, f, slots, planes=[cut.make_plane(2, 40.0, -1, 0.0, centre)])
+    assert any(
+        a["type"] == "trop_grande" and a["bloquante"] for a in far.alerts
+    )  # 260 mm left: the checks still run
+    leaning = cut.cut(v, f, slots, planes=[cut.make_plane(2, 150.0, 0, 15.0, centre)])
+    assert len(leaning.pieces) == 2 and leaning.cuts[0].angle == 15.0
+
+
+def test_several_far_apart_objects_block_the_plan_but_touching_parts_do_not(tmp_path):
+    import numpy as np
+
+    from elegoo_lab import cut, grandformat
+
+    a = trimesh.creation.box((40, 40, 300))
+    a.apply_translation((0, 0, 150))
+    b = trimesh.creation.box((40, 40, 300))
+    b.apply_translation((200, 0, 150))  # 160 mm away from the first
+    both = trimesh.util.concatenate([a, b])
+    v, f = np.asarray(both.vertices), np.asarray(both.faces)
+    res = cut.cut(v, f, np.ones(len(f), int))
+    assert any(x["type"] == "plusieurs_objets" and x["bloquante"] for x in res.alerts)
+    assert "2 objets séparés" in next(
+        x["message"] for x in res.alerts if x["type"] == "plusieurs_objets"
+    )
+    src = tmp_path / "deux.stl"
+    both.export(src)
+    plan = grandformat.plan(src, 300)
+    assert not plan["ok"]
+    with __import__("pytest").raises(ValueError, match="plan à corriger"):
+        grandformat.executer(src, 300)
+    # a loose part touching the main one, or a speck, is no separate object
+    c = trimesh.creation.box((40, 40, 300))
+    c.apply_translation((20, 0, 150))  # overlaps the first
+    speck = trimesh.creation.box((2, 2, 2))
+    speck.apply_translation((500, 0, 1))
+    joined = trimesh.util.concatenate([a, c, speck])
+    res = cut.cut(
+        np.asarray(joined.vertices), np.asarray(joined.faces), np.ones(len(joined.faces), int)
+    )
+    assert not any(x["type"] == "plusieurs_objets" for x in res.alerts)
+
+
+def test_assistant_catalogue_and_creer_piece_need_no_model():
+    from elegoo_lab import assistant, config, mesh
+
+    assert {"catalogue_pieces", "creer_piece"} <= set(assistant.SCHEMAS) <= set(assistant.PROPS)
+    assert {t["function"]["name"] for t in assistant.TOOL_LIST} >= {
+        "catalogue_pieces",
+        "creer_piece",
+    }
+    cat = assistant.run_tool("catalogue_pieces", {}, "")  # no model selected at all
+    keys = [p["piece"] for p in cat["pieces"]]
+    assert "boite" in keys and "engrenage" in keys and all(p["reglages"] for p in cat["pieces"])
+    one = assistant.run_tool("catalogue_pieces", {"piece": "boite"}, "")
+    long = next(r for r in one["reglages"] if r["nom"] == "longueur")
+    assert long["min"] < long["defaut"] < long["max"] and long["unite"] == "mm"
+    assert (
+        "pièce inconnue" in assistant.run_tool("catalogue_pieces", {"piece": "zzz"}, "")["erreur"]
+    )
+    made = assistant.run_tool(
+        "creer_piece", {"piece": "boite", "valeurs": {"longueur": 100, "largeur": 50}}, ""
+    )
+    assert "erreur" not in made, made
+    path = config.MODELS_DIR / made["fichier"]
+    assert path.exists() and path.suffix == ".3mf"
+    assert abs(made["taille_mm"][0] - 100) < 1.5 or abs(max(made["taille_mm"][:2]) - 100) < 1.5
+    assert made["taille_mm"] == [round(x, 1) for x in mesh.info(path)["size_mm"]]
+    named = assistant.run_tool("creer_piece", {"piece": "boite", "nom": "ma_boite"}, "")
+    assert named["fichier"] == "boite_ma_boite.3mf" or named["fichier"].startswith("ma_boite")
+    for bad, needle in (
+        ({}, "clé de la pièce"),
+        ({"piece": "zzz"}, "inconnue"),
+        ({"piece": "boite", "valeurs": {"longueur": 9999}}, "hors de"),
+        ({"piece": "boite", "valeurs": [1]}, "objet"),
+    ):
+        assert needle in assistant.run_tool("creer_piece", bad, "")["erreur"], bad
+
+
+def test_the_assistant_works_with_no_model_open_and_makes_one(web, monkeypatch):
+    """No model selected: the CLI brain is told so, makes a part (creer_piece) and the conversation then
+    follows the new file; a model tool asked before any file exists gets a clear error, not a crash.
+    """
+    from elegoo_lab import assistant
+
+    client, lib = web
+    monkeypatch.setattr(assistant, "moteur", lambda: "cli")
+    monkeypatch.setattr(assistant, "cli_bin", lambda: "/tmp/bin/vibe")
+    prompts: list[str] = []
+
+    def out(obj: dict):
+        class Ok:
+            returncode = 0
+            stderr = ""
+            stdout = json.dumps(
+                [
+                    {
+                        "sessionId": "S9",
+                        "role": "assistant",
+                        "type": "message",
+                        "content": [{"type": "text", "text": json.dumps(obj, ensure_ascii=False)}],
+                    }
+                ]
+            )
+
+        return Ok()
+
+    seq = [
+        out({"outil": "fiche"}),  # no model yet: must come back as an error
+        out(
+            {
+                "outils": [
+                    {
+                        "outil": "creer_piece",
+                        "arguments": {"piece": "boite", "valeurs": {"longueur": 100}},
+                    },
+                    {"outil": "fiche"},
+                ]
+            }
+        ),
+        out({"reponse": "Boîte créée."}),
+    ]
+
+    def fake_run(cmd, **kw):
+        prompts.append(cmd[cmd.index("-p") + 1])
+        return seq.pop(0)
+
+    monkeypatch.setattr(assistant.subprocess, "run", fake_run)
+    r = client.post("/lab/api/assistant", json={"message": "fais-moi une boîte de 100 mm"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["reply"] == "Boîte créée." and d["outils"] == ["fiche", "creer_piece", "fiche"]
+    assert d["file"].startswith("boite") and (lib / d["file"]).exists()
+    assert "Aucun modèle n'est ouvert" in prompts[0]
+    assert (
+        "aucun modèle ouvert" in prompts[1]
+    )  # the first fiche came back as an error the brain reads
+    assert d["file"] in prompts[2]  # after creer_piece, the fiche ran on the new box
+    assert assistant.run_tool("fiche", {}, "")["erreur"].startswith("aucun modèle ouvert")
+    # the same with the live journal: the turn runs with no model ("")
+    seen = {}
+
+    def fake_chat(name, message, history=None, conversation="", emit=None):
+        seen["name"] = name
+        emit({"type": "outil", "outil": "catalogue_pieces"})
+        return {"reply": "Bonjour !", "file": "", "outils": ["catalogue_pieces"]}
+
+    monkeypatch.setattr(assistant, "chat", fake_chat)
+    with client.stream("POST", "/lab/api/assistant/stream", json={"message": "salut"}) as st:
+        events = [json.loads(x[6:]) for x in st.iter_lines() if x.startswith("data: ")]
+    assert seen["name"] == "" and events[0] == {"type": "outil", "outil": "catalogue_pieces"}
+    assert events[-1]["type"] == "final" and events[-1]["reply"] == "Bonjour !"
+
+
+def test_assistant_understands_approximate_piece_keys_and_unknown_settings():
+    from elegoo_lab import assistant
+
+    assert assistant.resolve_piece("boite") == ("boite", "")
+    for asked, key in (
+        ("boite_couvercle", "boite"),
+        ("Boîte avec couvercle", "boite"),
+        ("engrenages", "engrenage"),
+        ("porte-clés", "porte_cles"),
+    ):
+        got, note = assistant.resolve_piece(asked)
+        assert got == key and asked in note, asked
+    with pytest.raises(ValueError, match="clés : boite"):
+        assistant.resolve_piece("xyz")
+    r = assistant.run_tool(
+        "creer_piece", {"piece": "boite_couvercle", "valeurs": {"longueur": 90}}, ""
+    )
+    assert (
+        r["fichier"].startswith("boite")
+        and "compris comme" in r["note"]
+        and r["objets"] == ["boite", "couvercle"]
+    )
+    assert "Ne la recrée pas" in r["c_est_fait"]
+    bad = assistant.run_tool("creer_piece", {"piece": "boite", "valeurs": {"diametre": 3}}, "")
+    assert "réglage(s) inconnu(s)" in bad["erreur"] and "longueur" in bad["erreur"]
+    named = assistant.run_tool("creer_piece", {"piece": "boite", "nom": "boite_80x50"}, "")
+    assert named["fichier"] == "boite_80x50.3mf"  # the key is not doubled
+    line = assistant.catalogue_line()
+    assert line.startswith("boite = Boîte avec couvercle (longueur") and "engrenage" in line
+
+
+def test_assistant_flags_file_names_it_made_up(tmp_path, monkeypatch):
+    from elegoo_lab import assistant, config
+
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)
+    (tmp_path / "Cloud Strife (1).3mf").write_text("x")
+    (tmp_path / "cube.stl").write_text("x")
+    text = (
+        "J'ai créé « boite_80x50.stl » et `toto.3mf`. Le modèle cube.stl est là, ainsi que "
+        "« Cloud Strife (1).3mf » et Strife (1).3mf."
+    )
+    assert assistant.ghost_files(text) == ["boite_80x50.stl", "toto.3mf"]
+    assert assistant.ghost_files("rien à signaler") == []
+
+
+def test_assistant_checks_announced_files_once_then_warns(tmp_path, monkeypatch):
+    """The CLI brain claims a file it never wrote: one correction round, then a visible warning."""
+    from elegoo_lab import assistant, config
+
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)
+    monkeypatch.setattr(assistant, "cli_bin", lambda: "/tmp/bin/vibe")
+    prompts = []
+
+    def out(text):
+        class Ok:
+            returncode = 0
+            stderr = ""
+            stdout = json.dumps(
+                [
+                    {
+                        "sessionId": "G1",
+                        "role": "assistant",
+                        "type": "message",
+                        "content": [{"type": "text", "text": text}],
+                    }
+                ]
+            )
+
+        return Ok()
+
+    seq = [
+        out(json.dumps({"reponse": "Fait : « boite_magique.stl » est prêt."})),
+        out(json.dumps({"reponse": "C'est fait, « boite_magique.stl » est dans la bibliothèque."})),
+    ]
+
+    def fake_run(cmd, **kw):
+        prompts.append(cmd[cmd.index("-p") + 1])
+        return seq.pop(0)
+
+    monkeypatch.setattr(assistant.subprocess, "run", fake_run)
+    r = assistant.chat_cli("", "fais une boîte", [], "c1")
+    assert "VÉRIFICATION DE L'ATELIER" in prompts[1] and "boite_magique.stl" in prompts[1]
+    assert "⚠ Vérification de l'atelier" in r["reply"] and "boite_magique.stl" in r["reply"]
+    assert len(prompts) == 2
+
+
+def test_ply_with_quads_and_ngons_is_read(tmp_path):
+    """Blender exports quads and n-gons unless told otherwise; trimesh's binary reader refuses them."""
+    import struct
+
+    import numpy as np
+
+    from elegoo_lab import mesh
+
+    cube = [
+        (0, 0, 0),
+        (10, 0, 0),
+        (10, 10, 0),
+        (0, 10, 0),
+        (0, 0, 10),
+        (10, 0, 10),
+        (10, 10, 10),
+        (0, 10, 10),
+    ]
+    quads = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    head = (
+        "ply\nformat binary_little_endian 1.0\nelement vertex 8\nproperty float x\nproperty float y\n"
+        "property float z\nelement face 6\nproperty list uchar uint vertex_indices\nproperty uchar red\n"
+        "property uchar green\nproperty uchar blue\nend_header\n"
+    )
+    body = b"".join(struct.pack("<3f", *p) for p in cube)
+    body += b"".join(struct.pack("<B4I3B", 4, *q, 200, 10, 10) for q in quads)
+    (tmp_path / "b.ply").write_bytes(head.encode() + body)
+    m = mesh.load(tmp_path / "b.ply")
+    assert len(m.faces) == 12 and m.is_watertight and abs(m.volume - 1000) < 1e-6
+    assert tuple(m.visual.face_colors[0][:3]) == (200, 10, 10)
+    ascii_head = head.replace("binary_little_endian", "ascii")
+    text = "".join(f"{x} {y} {z}\n" for x, y, z in cube) + "".join(
+        f"4 {a} {b} {c} {d} 9 9 9\n" for a, b, c, d in quads
+    )
+    (tmp_path / "a.ply").write_text(ascii_head + text)
+    assert mesh.read_ply_polygons(tmp_path / "a.ply").is_watertight
+
+
+def test_profile_tools_make_closed_solids_and_say_if_they_stand(tmp_path, monkeypatch):
+    from elegoo_lab import assistant, config, mesh
+
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)
+    stand = [
+        [0, 0],
+        [90, 0],
+        [90, 4],
+        [14, 4],
+        [14, 10],
+        [10, 10],
+        [10, 4],
+        [4, 4],
+        [60, 100],
+        [56, 102],
+        [0, 4],
+    ]
+    r = assistant.run_tool(
+        "extruder_profil", {"points": stand, "longueur": 80, "vue": "cote", "nom": "support"}, ""
+    )
+    assert (
+        r["fichier"] == "support.ply"
+        and r["tient_sur_le_plateau"]
+        and r["stabilite"]["tient_debout"]
+    )
+    m = mesh.load(tmp_path / "support.ply")
+    assert m.is_watertight and m.volume > 0 and len(m.split()) == 1
+    assert (
+        abs(m.extents[0] - 80) < 0.01
+        and abs(m.extents[2] - 102) < 0.01
+        and abs(m.bounds[0][2]) < 1e-6
+    )
+    assert assistant.check_export("support.ply") == []
+    plate = assistant.run_tool(
+        "extruder_profil",
+        {
+            "points": [[0, 0], [50, 0], [50, 30], [0, 30], [0, 0]],
+            "trous": [[[20, 10], [30, 10], [30, 20], [20, 20]]],
+            "longueur": 3,
+            "vue": "dessus",
+        },
+        "",
+    )
+    pm = mesh.load(tmp_path / plate["fichier"])
+    assert (
+        abs(pm.volume - (50 * 30 - 100) * 3) < 1 and abs(pm.extents[2] - 3) < 0.01
+    )  # the hole went through
+    vase = assistant.run_tool(
+        "tourner_profil",
+        {
+            "points": [
+                [0, 0],
+                [30, 0],
+                [30, 2],
+                [22, 60],
+                [25, 100],
+                [23, 100],
+                [20, 60],
+                [28, 2],
+                [0, 2],
+            ]
+        },
+        "",
+    )
+    vm = mesh.load(tmp_path / vase["fichier"])
+    assert vm.is_watertight and abs(vm.extents[0] - 60) < 0.5 and abs(vm.extents[2] - 100) < 0.01
+    tipping = assistant.run_tool(
+        "extruder_profil", {"points": [[0, 0], [10, 0], [80, 60], [70, 60]], "longueur": 10}, ""
+    )
+    assert not tipping["stabilite"]["tient_debout"]
+    assert any("bascule" in x for x in assistant.check_export(tipping["fichier"]))
+    for args, needle in (
+        ({"points": [[0, 0], [1, 1]], "longueur": 5}, "au moins 3"),
+        ({"points": [[0, 0], [10, 0], [10, 10]], "longueur": 0}, "longueur"),
+        ({"points": [[0, 0], [5, 5], [10, 10]], "longueur": 5}, "aucune surface"),
+        ({"points": [[0, 0], ["a", 0], [1, 1]], "longueur": 5}, "[u, v]"),
+    ):
+        assert needle in assistant.run_tool("extruder_profil", args, "")["erreur"], args
+    assert (
+        "négatif"
+        in assistant.run_tool("tourner_profil", {"points": [[-1, 0], [5, 0], [5, 5]]}, "")["erreur"]
+    )
+
+
+def test_check_export_finds_what_blender_gets_wrong(tmp_path, monkeypatch):
+    import numpy as np
+
+    from elegoo_lab import assistant, config
+
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)
+    a = trimesh.creation.box((80, 40, 4))
+    a.apply_translation((0, 0, 2))
+    b = trimesh.creation.box((80, 4, 60))
+    b.apply_translation((0, 60, 30))  # a backrest standing apart from its base
+    trimesh.util.concatenate([a, b]).export(tmp_path / "deux.ply")
+    faults = assistant.check_export("deux.ply")
+    assert any("morceaux séparés" in x for x in faults)
+    inside_out = trimesh.creation.box((20, 20, 20))
+    inside_out.apply_translation((0, 0, 10))
+    inside_out.invert()
+    inside_out.export(tmp_path / "envers.stl")
+    assert any("retournées" in x for x in assistant.check_export("envers.stl"))
+    high = trimesh.creation.box((20, 20, 20))
+    high.apply_translation((0, 0, 15))
+    high.export(tmp_path / "haut.stl")
+    assert any("pas posée" in x for x in assistant.check_export("haut.stl"))
+    (tmp_path / "casse.ply").write_bytes(
+        b"ply\nformat binary_little_endian 1.0\nelement vertex 3\nend_header\n"
+    )
+    assert any("illisible" in x for x in assistant.check_export("casse.ply"))
+    assert assistant.check_export("notes.txt") == []
+    s = assistant.stability(trimesh.creation.box((20, 20, 20)))
+    assert s["tient_debout"] and np.isclose(s["marge_mm"], 10.0)
+
+
+def test_cli_brain_is_sent_back_to_fix_a_broken_export(tmp_path, monkeypatch):
+    """The brain exports a file in pieces: the workshop measures it, sends it back once with the faults,
+    the corrected export passes and the turn ends without a warning."""
+    from elegoo_lab import assistant, config
+
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path)
+    monkeypatch.setattr(assistant, "cli_bin", lambda: "/tmp/bin/vibe")
+    prompts = []
+
+    def out(text):
+        class Ok:
+            returncode = 0
+            stderr = ""
+            stdout = json.dumps(
+                [
+                    {
+                        "sessionId": "B1",
+                        "role": "assistant",
+                        "type": "message",
+                        "content": [{"type": "text", "text": text}],
+                    }
+                ]
+            )
+
+        return Ok()
+
+    def broken():
+        a = trimesh.creation.box((40, 40, 4))
+        a.apply_translation((0, 0, 2))
+        b = trimesh.creation.box((40, 4, 40))
+        b.apply_translation((0, 40, 20))
+        trimesh.util.concatenate([a, b]).export(tmp_path / "piece.ply")
+        return out(json.dumps({"reponse": "Exporté : « piece.ply », étanche et vérifié."}))
+
+    def fixed():
+        a = trimesh.creation.box((40, 40, 4))
+        a.apply_translation((0, 0, 2))
+        a.export(tmp_path / "piece.ply")
+        return out(json.dumps({"reponse": "Corrigé : « piece.ply » fusionné en un seul solide."}))
+
+    seq = [broken, fixed]
+
+    def fake_run(cmd, **kw):
+        prompts.append(cmd[cmd.index("-p") + 1])
+        return seq.pop(0)()
+
+    monkeypatch.setattr(assistant.subprocess, "run", fake_run)
+    r = assistant.chat_cli("", "modélise une pièce", [], "b1")
+    assert "CONTRÔLE DE L'ATELIER" in prompts[1] and "morceaux séparés" in prompts[1]
+    assert r["file"] == "piece.ply" and r["maj"] and "⚠" not in r["reply"]
+
+
+# --- photo of a flat object -> part ------------------------------------------------------------------
+
+
+def _key_photo(path, *, angle=12, dark=True, contrast=165, touch=False):
+    """A key on a sheet of paper, photographed at an angle: head ring with a hole, shaft, four teeth."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+
+    rng = np.random.default_rng(1)
+    paper, ink = (235, 70) if dark else (40, 40 + contrast)
+    if not dark:
+        paper, ink = 40, 40 + contrast
+    else:
+        ink = paper - contrast
+    bg = (paper + rng.normal(0, 5, (1200, 1600))).clip(0, 255)
+    img = Image.fromarray(bg.astype(np.uint8)).convert("RGB")
+    d = ImageDraw.Draw(img)
+    c = (ink, ink, ink + 5)
+    left = -100 if touch else 300
+    d.ellipse((left, 400, left + 400, 800), fill=c)
+    d.ellipse((left + 130, 530, left + 270, 670), fill=(paper,) * 3)
+    d.rectangle((680, 560, 1400, 640), fill=c)
+    for x in (1100, 1180, 1260, 1340):
+        d.rectangle((x, 640, x + 40, 700), fill=c)
+    img = img.rotate(angle, resample=Image.BICUBIC, fillcolor=(paper,) * 3).filter(
+        ImageFilter.GaussianBlur(1.5)
+    )
+    img.save(path, quality=88)
+    return path
+
+
+def test_outline_from_a_photo_scales_straightens_and_finds_the_hole(tmp_path):
+    import numpy as np
+
+    from elegoo_lab import contour
+
+    o = contour.extract(_key_photo(tmp_path / "cle.jpg"), 60)
+    assert o.size_mm[0] == 60.0 and 20 < o.size_mm[1] < 24  # straightened: the key lies along X
+    assert len(o.holes) == 1 and not o.warnings and 10 < len(o.outer) <= contour.MAX_POINTS
+    hole = np.asarray(o.holes[0])
+    assert 6 < np.ptp(hole[:, 0]) < 9  # the eye: 140 px of a 1100 px key ≈ 7.6 mm
+    assert o.preview[:8] == b"\x89PNG\r\n\x1a\n"
+    light = contour.extract(
+        _key_photo(tmp_path / "clair.jpg", dark=False), 60
+    )  # a pale key on a dark table
+    assert light.size_mm[0] == 60.0 and len(light.holes) == 1
+    no_hole = contour.extract(tmp_path / "cle.jpg", 60, holes=False)
+    assert no_hole.holes == []
+    faint = contour.extract(_key_photo(tmp_path / "pale.jpg", contrast=25), 60)
+    assert any("contraste" in w for w in faint.warnings)
+    cut = contour.extract(_key_photo(tmp_path / "bord.jpg", angle=0, touch=True), 60)
+    assert any("bord" in w for w in cut.warnings)
+    with pytest.raises(ValueError, match="plus grand côté"):
+        contour.extract(tmp_path / "cle.jpg", 0.5)
+
+
+def test_photo_upload_and_piece_depuis_photo(web, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from elegoo_lab import assistant, contour, mesh
+
+    client, lib = web
+    _key_photo(lib / "src.jpg")
+    up = client.post(
+        "/lab/api/croquis",
+        files={"file": ("cle.jpg", (lib / "src.jpg").read_bytes(), "image/jpeg")},
+    )
+    assert up.status_code == 200
+    name = up.json()["name"]
+    assert name.startswith("photo_") and (contour.photos_dir() / name).is_file()
+    assert client.get(f"/lab/api/croquis/{name}").status_code == 200
+    assert client.get("/lab/api/croquis/../secret.jpg").status_code == 404
+    bad = client.post("/lab/api/croquis", files={"file": ("x.heic", b"....", "image/heic")})
+    assert bad.status_code == 400 and "JPEG" in bad.json()["detail"]
+    junk = client.post("/lab/api/croquis", files={"file": ("x.jpg", b"not an image", "image/jpeg")})
+    assert junk.status_code == 400 and "lisible" in junk.json()["detail"]
+    big = Image.new("RGB", (4000, 3000), (200, 200, 200))
+    buf = io.BytesIO()
+    big.save(buf, format="PNG")
+    small = client.post(
+        "/lab/api/croquis", files={"file": ("grand.png", buf.getvalue(), "image/png")}
+    ).json()["name"]
+    assert max(Image.open(contour.photos_dir() / small).size) == 2000
+    r = assistant.run_tool(
+        "piece_depuis_photo", {"photo": name, "cote_mm": 60, "epaisseur_mm": 3, "nom": "cle"}, ""
+    )
+    assert (
+        r["fichier"] == "cle.ply" and r["contour"]["trous"] == 1 and r["stabilite"]["tient_debout"]
+    )
+    m = mesh.load(lib / "cle.ply")
+    assert (
+        m.is_watertight
+        and len(m.split()) == 1
+        and abs(m.extents[2] - 3) < 0.01
+        and abs(m.extents[0] - 60) < 0.01
+    )
+    assert (contour.photos_dir() / r["controle_image"]).is_file()
+    assert assistant.check_export("cle.ply") == []
+    for args, needle in (
+        ({"photo": "rien.jpg", "cote_mm": 60}, "introuvable"),
+        ({"photo": name}, "taille réelle"),
+    ):
+        assert needle in assistant.run_tool("piece_depuis_photo", args, "")["erreur"]
+    # the message carries the photo to the brain
+    seen = {}
+
+    def fake_chat(name_, message, history=None, conversation="", emit=None):
+        seen["msg"] = message
+        emit({"type": "image", "nom": r["controle_image"]})
+        return {"reply": "ok", "file": "", "outils": []}
+
+    monkeypatch.setattr(assistant, "chat", fake_chat)
+    with client.stream(
+        "POST", "/lab/api/assistant/stream", json={"message": "fais-en une pièce", "photo": name}
+    ) as st:
+        events = [json.loads(x[6:]) for x in st.iter_lines() if x.startswith("data: ")]
+    assert f"« {name} »" in seen["msg"] and "piece_depuis_photo" in seen["msg"]
+    assert events[0] == {"type": "image", "nom": r["controle_image"]}
+
+
+def test_live_journal_keeps_the_connection_alive_while_the_brain_thinks(monkeypatch):
+    """A phone drops a silent connection: while the brain works quietly, the journal sends a sign of life."""
+    import time
+
+    from elegoo_lab import assistant
+
+    monkeypatch.setattr(assistant, "KEEPALIVE_S", 0.05)
+
+    def slow_chat(name, message, history=None, conversation="", emit=None):
+        time.sleep(0.3)
+        return {"reply": "fini", "file": "", "outils": []}
+
+    monkeypatch.setattr(assistant, "chat", slow_chat)
+    events = list(assistant.chat_events("", "réfléchis", []))
+    assert events[-1]["type"] == "final" and events[-1]["reply"] == "fini"
+    assert sum(e["type"] == "attente" for e in events) >= 3

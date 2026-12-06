@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/shell.css">
 </head>
-<body>
+<body data-tab="lab">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -46,10 +46,7 @@
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.6 2.6 0 1 1 3.7 2.4c-.9.45-1.3 1-1.3 2"/><path d="M12 17.2h.01"/></symbol>
   <symbol id="i-dash" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
-  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 13h10v7H7z"/></symbol>
-  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3 3 3-3 3 3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
-  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13h5l-1 8 8-10h-5l1-8Z"/></symbol>
   <symbol id="i-spool" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></symbol>
@@ -58,35 +55,47 @@
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4m0 3h.01"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 13h10v7H7z"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3 3 3-3 3 3"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
 </svg>
 
 <div class="shell">
-<aside class="side">
+<aside class="sidenav" id="sidenav">
   <div class="brand"><div class="logo"><svg class="i"><use href="#i-layers"/></svg></div><span>Atelier CC2</span></div>
-  <nav class="seg" id="nav" aria-label="Navigation">
-    <button id="t-dash" class="on"><svg class="i"><use href="#i-dash"/></svg><span>Tableau de bord</span></button>
-    <button id="t-lab"><svg class="i"><use href="#i-box"/></svg><span>Atelier</span></button>
-    <button id="t-ui"><svg class="i"><use href="#i-print"/></svg><span>Imprimante</span></button>
-    <button id="t-gal"><svg class="i"><use href="#i-img"/></svg><span>Galerie</span></button>
-    <button id="t-start" class="m-hide"><svg class="i"><use href="#i-spark"/></svg><span>Démarrage</span></button>
+  <nav class="navlist" aria-label="Sections">
+    <button id="t-dash" class="nav-i on"><svg class="i"><use href="#i-dash"/></svg><span>Tableau de bord</span></button>
+    <button id="t-lab" class="nav-i"><svg class="i"><use href="#i-cube"/></svg><span>Atelier</span></button>
+    <button id="t-ui" class="nav-i"><svg class="i"><use href="#i-print"/></svg><span>Imprimante</span></button>
+    <button id="t-gal" class="nav-i"><svg class="i"><use href="#i-img"/></svg><span>Galerie</span></button>
+    <button id="t-start" class="nav-i m-hide"><svg class="i"><use href="#i-flag"/></svg><span>Démarrage</span></button>
   </nav>
-  <div class="side-card"><span class="led"></span><div><b>Centauri Carbon 2</b><small id="side-host">Connexion…</small></div></div>
+  <div class="side-foot" id="side-foot">
+    <div class="sf-title">Affichage</div>
+    <a class="nav-i" id="board-open" href="tableau.html" title="Tableau de bord plein écran (pour une tablette)"><svg class="i"><use href="#i-camera"/></svg><span>Écran tablette</span></a>
+    <button class="nav-i" id="phone-open" hidden title="Ouvrir l'atelier sur le téléphone"><svg class="i"><use href="#i-phone"/></svg><span>Sur le téléphone</span></button>
+    <button class="nav-i" id="help-open" title="Aide et tutoriels" aria-label="Aide"><svg class="i"><use href="#i-help"/></svg><span>Aide</span></button>
+    <div class="sf-row">
+      <button class="btn ghost sf-chip" id="mode" title="Mode Débutant / Avancé" onclick="UI_MODE.toggle()"><b id="mode-t">Débutant</b></button>
+      <button class="btn ghost sf-chip" id="lang" title="Langue · Language" translate="no" onclick="I18N.set(I18N.lang === 'en' ? 'fr' : 'en')"><b id="lang-t">EN</b></button>
+<script>document.getElementById('lang-t').textContent = I18N.lang === 'en' ? 'FR' : 'EN';</script>
+    </div>
+    <div class="themes" role="radiogroup" aria-label="Thème"><button data-theme-pick="noir" title="Noir" style="background:#000;border-color:#48484a"></button><button data-theme-pick="ardoise" title="Ardoise" style="background:#465060"></button><button data-theme-pick="sauge" title="Sauge" style="background:#4a5751"></button><button data-theme-pick="sable" title="Sable" style="background:#dad0c0"></button><button data-theme-pick="auto" title="Auto (système)" style="background:linear-gradient(90deg,#000 50%,#dad0c0 50%);border-color:#48484a"></button></div>
+  </div>
 </aside>
-<div class="mainwrap">
+
+<div class="column">
 <header>
-  <div class="m-logo" aria-hidden="true"><svg class="i"><use href="#i-layers"/></svg></div>
+  <div class="brand m-brand"><div class="logo"><svg class="i"><use href="#i-layers"/></svg></div></div>
+  <h1 class="page-title" id="page-title">Atelier</h1>
   <div class="grow"></div>
   <button class="btn ghost" id="ai-open" data-cap="IA" title="Générer un modèle avec l'IA"><svg class="i"><use href="#i-spark"/></svg><span>Générer avec l'IA</span></button>
-  <button class="btn ghost bell" id="ev-open" data-cap="Alertes" title="Suivi des impressions et alertes" aria-label="Alertes"><svg class="i"><use href="#i-bell"/></svg><b id="ev-badge" hidden></b></button>
   <button class="btn primary" id="install" hidden title="Installer l'atelier comme une appli"><svg class="i"><use href="#i-download"/></svg><span>Installer l'appli</span></button>
-  <a class="btn ghost m-hide" id="board-open" href="tableau.html" title="Tableau de bord plein écran (pour une tablette)"><svg class="i"><use href="#i-camera"/></svg><span>Tableau</span></a>
-  <button class="btn ghost" id="phone-open" hidden title="Ouvrir l'atelier sur le téléphone"><svg class="i"><use href="#i-phone"/></svg><span>Téléphone</span></button>
-  <button class="btn ghost" id="lang" data-cap="Langue" title="Langue · Language" translate="no" onclick="I18N.set(I18N.lang === 'en' ? 'fr' : 'en')"><b id="lang-t">EN</b></button>
-<script>document.getElementById('lang-t').textContent = I18N.lang === 'en' ? 'FR' : 'EN';</script>
-  <button class="btn ghost" id="mode" data-cap="Mode" title="Mode Débutant / Avancé" onclick="UI_MODE.toggle()"><b id="mode-t">Débutant</b></button>
-  <button class="btn ghost" id="help-open" data-cap="Aide" title="Aide et tutoriels" aria-label="Aide"><svg class="i"><use href="#i-help"/></svg><span>Aide</span></button>
-  <div class="themes" role="radiogroup" aria-label="Thème" data-cap="Thème"><button data-theme-pick="noir" title="Noir" style="background:#000;border-color:#48484a"></button><button data-theme-pick="ardoise" title="Ardoise" style="background:#465060"></button><button data-theme-pick="sauge" title="Sauge" style="background:#4a5751"></button><button data-theme-pick="sable" title="Sable" style="background:#dad0c0"></button><button data-theme-pick="auto" title="Auto (système)" style="background:linear-gradient(90deg,#000 50%,#dad0c0 50%);border-color:#48484a"></button></div>
   <span class="pill" id="printer" title="État de l'imprimante"><span class="led"></span><span id="printer-txt">Connexion…</span><span id="printer-temp"></span></span>
+  <button class="btn ghost bell" id="ev-open" data-cap="Alertes" title="Suivi des impressions et alertes" aria-label="Alertes"><svg class="i"><use href="#i-bell"/></svg><b id="ev-badge" hidden></b></button>
+  <button class="btn ghost" id="more-open" data-cap="Plus" title="Affichage, langue, aide" aria-label="Plus" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
 </header>
 
 <main>
@@ -170,7 +179,7 @@
   </div>
   <section id="lab" hidden>
     <aside class="lib">
-      <div class="lib-head"><h2>Bibliothèque</h2><div style="display:flex;gap:2px"><button class="btn ghost" id="make-open" title="Créer une pièce sur mesure (boîte, étiquette, crochet…)"><svg class="i"><use href="#i-plus"/></svg>Créer</button><button class="btn ghost" id="asm-open" title="Assembler plusieurs pièces, une couleur chacune"><svg class="i"><use href="#i-puzzle"/></svg>Assembler</button></div></div>
+      <div class="lib-head"><h2>Bibliothèque</h2><div style="display:flex;gap:2px"><button class="btn ghost" id="ia-open" title="Demander à l'assistant : créer une pièce, d'après une photo ou une description">✦ Assistant</button><button class="btn ghost" id="make-open" title="Créer une pièce sur mesure (boîte, étiquette, crochet…)"><svg class="i"><use href="#i-plus"/></svg>Créer</button><button class="btn ghost" id="asm-open" title="Assembler plusieurs pièces, une couleur chacune"><svg class="i"><use href="#i-puzzle"/></svg>Assembler</button></div></div>
       <div class="lib-add">
       <label class="drop" id="drop"><svg class="i"><use href="#i-upload"/></svg><br><b class="d-desk">Déposer des fichiers</b><span class="d-desk"> ou cliquer</span><b class="d-touch">Ajouter un fichier</b><br><span class="d-fmt">STL · 3MF · STEP · OBJ · GLB · PLY · ZIP · G-code</span>
         <input id="up" type="file" accept=".stl,.3mf,.glb,.gltf,.obj,.gcode,.ply,.off,.dae,.step,.stp,.zip" hidden multiple></label>
@@ -246,7 +255,7 @@
       </div>
       <div class="sect" id="chat-sec" hidden>
         <div class="sect-h"><span class="num">✦</span><h3>Assistant</h3><b class="grow"></b><button id="chat-fold" title="Replier ou déplier l'assistant" aria-label="Replier ou déplier l'assistant">▾</button></div>
-        <p class="note">Demande avec tes mots : « perce un trou de 6 mm pour un aimant en haut », « mets-le à 80 mm de haut ». L'assistant agit lui-même sur le modèle ; avec Blender ouvert, il peut modéliser en vrai CAO. Le bouton « Cibler » pose une épingle : il recevra l'endroit exact avec ton message.</p>
+        <p class="note" id="chat-note">Demande avec tes mots : « perce un trou de 6 mm pour un aimant en haut », « mets-le à 80 mm de haut ». L'assistant agit lui-même sur le modèle ; avec Blender ouvert, il peut modéliser en vrai CAO. Le bouton « Cibler » pose une épingle : il recevra l'endroit exact avec ton message.</p>
         <div id="chat-log"></div>
         <div class="chat-sug" id="chat-sug">
           <button data-q="Répare-le et mets-le dans la meilleure pose">Réparer et poser</button>
@@ -260,7 +269,8 @@
           <label>rayon <input id="chat-zone-r" type="number" min="2" max="80" value="10"> mm</label>
           <button id="chat-zone-x" title="Retirer la zone ciblée">✕</button>
         </div>
-        <div class="chat-row"><input id="chat-in" type="text" placeholder="Ex. : perce un trou de 6 mm pour un aimant en haut" autocomplete="off"><button class="btn primary" id="chat-go">Envoyer</button></div>
+        <div class="chat-att" id="chat-att" hidden></div>
+        <div class="chat-row"><button class="btn ghost" id="chat-photo" type="button" title="Joindre une photo (objet ou dessin posé à plat)" aria-label="Joindre une photo">📷</button><input id="chat-photo-in" type="file" accept="image/jpeg,image/png,image/webp" hidden><input id="chat-in" type="text" placeholder="Ex. : perce un trou de 6 mm pour un aimant en haut" autocomplete="off"><button class="btn primary" id="chat-go">Envoyer</button></div>
       </div>
     </div>
 
@@ -287,10 +297,23 @@
           <div class="field"><label>À quoi sert la pièce ?</label><div class="seg wide usage" id="usage"></div>
             <p class="note" id="usage-hint" style="margin:6px 0 0"></p></div>
           <div class="field"><label for="height">Hauteur finale (mm) <span id="h-now"></span></label><input id="height" type="number" min="1" max="2000" step="1" placeholder="Garder la taille d'origine"></div>
-          <button class="btn ghost block m-morebtn" id="m-more" type="button">Plus d'options</button>
-          <div class="switch" style="margin:-4px 0 12px"><label for="split">Découper en pièces (avec chevilles) si c'est plus grand que le plateau</label><input id="split" type="checkbox" checked></div>
-          <p class="note" id="split-note" hidden style="margin:-6px 0 12px"></p>
-          <div class="field"><label for="plate">Plateau</label><select id="plate"></select></div>
+          <div class="field"><label for="supports">Supports</label>
+            <select id="supports">
+              <option value="aucun">Aucun</option>
+              <option value="arbre">Arbre (recommandé) — s'enlève facilement</option>
+              <option value="arbre_fin">Arbre fin — le plus léger</option>
+              <option value="arbre_solide">Arbre solide — pièces lourdes ou hautes</option>
+              <option value="colonnes">Colonnes — surfaces planes en surplomb</option>
+            </select></div>
+          <div class="switch" id="plate-row" hidden><label for="plate-only">Seulement depuis le plateau (rien ne s'appuie sur le modèle)</label><input id="plate-only" type="checkbox"></div>
+          <details class="field" id="gf"><summary>Grand format : hauteur finale, découpe et bilan</summary>
+            <div class="field"><label for="gf-height">Hauteur finale voulue (mm, 20 à 1500)</label><input id="gf-height" type="number" min="20" max="1500" step="1" placeholder="ex. 600"></div>
+            <div class="field"><label for="gf-zones">Zones où ne pas couper (hauteurs en mm, séparées par des virgules)</label><input id="gf-zones" type="text" placeholder="ex. 150-190, 230-260 (visage, mains)"></div>
+            <div class="switch" style="margin:0 0 12px"><label for="gf-biais">Coupes en biais (15°, 30°) si elles passent par une section plus fine</label><input id="gf-biais" type="checkbox" checked></div>
+            <div class="switch" style="margin:0 0 12px"><label for="gf-vision">Demander son avis à l'IA (elle regarde le modèle et choisit parmi les coupes proposées ; plus long)</label><input id="gf-vision" type="checkbox"></div>
+            <div class="seg wide"><button id="gf-preview" type="button">Voir l'aperçu</button><button id="gf-slice" type="button" disabled>Trancher toutes les pièces</button></div>
+            <div id="gf-out" class="note" aria-live="polite"></div>
+          </details>
           <div class="field"><label>Comment poser la pièce <span id="rot-v">telle quelle</span></label>
             <div class="orients" id="orients"><p class="note" style="margin:0">Choisis un modèle pour voir les positions.</p></div>
             <div class="seg wide" id="rot" style="margin-top:8px"><button data-rot="2">↻ Tourner sur le plateau</button><button data-rot="reset">Remettre</button></div>
@@ -302,20 +325,19 @@
               <label>Z <input id="sz" type="number" min="1" max="1000" step="1" value="100" aria-label="Échelle Z en %"></label>
             </div>
             <div class="switch" style="margin-top:8px"><label for="orient">Orientation automatique (OrcaSlicer choisit la meilleure face)</label><input id="orient" type="checkbox"></div></div>
+          <button class="btn ghost block m-morebtn" id="m-more" type="button">Plus d'options</button>
+          <div id="bycol-box" hidden style="margin:-4px 0 12px">
+            <div class="switch"><label for="by-colour">Imprimer chaque couleur à part (pièces à coller, aucun changement de bobine)</label><input id="by-colour" type="checkbox"></div>
+            <p class="note" id="bycol-note" hidden style="margin:6px 0 0">Le volume est partagé entre les couleurs : chaque couleur sort sur son propre plateau, une seule bobine, sans purge. Charge la bobine indiquée avant chaque plateau, puis colle les pièces (cyanoacrylate ou époxy). Les détails trop petits pour être collés prennent la couleur voisine.</p>
+          </div>
+          <div class="switch" style="margin:-4px 0 12px"><label for="split">Découper en pièces (avec chevilles) si c'est plus grand que le plateau</label><input id="split" type="checkbox" checked></div>
+          <p class="note" id="split-note" hidden style="margin:-6px 0 12px"></p>
+          <div class="field"><label for="plate">Plateau</label><select id="plate"></select></div>
           <div class="field"><label for="pauses">Pause à la hauteur (mm) <span>aimant, écrou, changement de couleur</span></label><input id="pauses" type="text" inputmode="decimal" placeholder="ex. 12,5 ou 10 ; 25" autocomplete="off">
             <p class="note" style="margin:6px 0 0">L'imprimante s'arrête quand la pièce atteint cette hauteur, la buse se gare au-dessus du bac à déchets. Reprends depuis l'écran ou l'onglet Imprimante.</p></div>
           <div class="field"><label for="copies">Exemplaires sur le plateau</label><input id="copies" type="number" min="1" max="50" value="1"></div>
           <div class="field"><label for="quality">Qualité</label><select id="quality"></select></div>
           <div class="field"><label for="infill">Remplissage <span id="inf-v">selon le profil</span></label><input id="infill" type="range" min="0" max="100" step="5" value="15"></div>
-          <div class="field"><label for="supports">Supports</label>
-            <select id="supports">
-              <option value="aucun">Aucun</option>
-              <option value="arbre">Arbre (recommandé) — s'enlève facilement</option>
-              <option value="arbre_fin">Arbre fin — le plus léger</option>
-              <option value="arbre_solide">Arbre solide — pièces lourdes ou hautes</option>
-              <option value="colonnes">Colonnes — surfaces planes en surplomb</option>
-            </select></div>
-          <div class="switch" id="plate-row" hidden><label for="plate-only">Seulement depuis le plateau (rien ne s'appuie sur le modèle)</label><input id="plate-only" type="checkbox"></div>
           <details id="adv" class="advanced" style="margin-top:14px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">Réglages avancés <span id="adv-n" class="note"></span></summary>
             <p class="note" style="margin:10px 0">Vide = valeur du profil Centauri Carbon 2 (indiquée en gris).</p>
             <div id="adv-fields"></div>
@@ -350,7 +372,7 @@
     </aside>
     <nav class="mnav" id="mnav" aria-label="Atelier">
       <button data-m="lib" class="on"><svg class="i"><use href="#i-search"/></svg>Bibliothèque</button>
-      <button data-m="view" disabled><svg class="i"><use href="#i-layers"/></svg>Aperçu</button>
+      <button data-m="view"><svg class="i"><use href="#i-layers"/></svg>Aperçu</button>
       <button data-m="prep" disabled><svg class="i"><use href="#i-play"/></svg>Préparer</button>
     </nav>
   </section>
@@ -499,7 +521,7 @@
           </div>
         </div>
         <div class="col c3">
-          <div class="card late">
+          <div class="card late fold-all">
             <div class="card-h"><h3>Surveillance par caméra</h3><span class="pill" id="sv-pill"><span class="led"></span><span id="sv-pill-t">…</span></span></div>
             <div id="sv-model" hidden><p class="note">L'IA de détection des ratés (modèle libre d'Obico) n'est pas encore installée : 200 Mo, une seule fois. Elle tourne sur ce PC, aucune image ne sort de la maison.</p>
               <button class="btn" id="sv-dl"><svg class="i"><use href="#i-download"/></svg>Installer l'IA</button></div>
@@ -510,7 +532,7 @@
             <svg class="spark" id="sv-spark" viewBox="0 0 120 24" preserveAspectRatio="none" aria-label="Score de l'IA sur les dernières images"></svg>
             <p class="note" id="sv-note" style="margin:6px 0 0"></p>
           </div>
-          <div class="card late">
+          <div class="card late fold-all">
             <div class="card-h"><h3>Machine</h3><span class="note" id="mc-fw" style="margin:0"></span></div>
             <div class="kv" id="mc-info"></div>
             <p class="note" style="margin:12px 0 6px">Options par défaut au lancement d'une impression</p>
@@ -525,11 +547,11 @@
                 <li><b>Mode LAN seulement</b> : nécessaire pour l'atelier ; il coupe l'IA et la vidéo à distance d'Elegoo (l'atelier les remplace).</li></ul>
             </details>
           </div>
-          <div class="card late">
+          <div class="card late fold-all">
             <div class="card-h"><h3>Entretien</h3><span class="note" id="mt-sum" style="margin:0"></span></div>
             <div id="mt-list"></div>
           </div>
-          <div class="card late">
+          <div class="card late fold-all">
             <div class="card-h"><h3>Terminal</h3>
               <div class="term-tools"><label><input type="checkbox" id="tm-dim"> Détails firmware</label>
                 <button class="btn ghost sm" id="tm-copy">Copier</button><button class="btn ghost sm" id="tm-clear">Effacer</button></div></div>
@@ -808,5 +830,7 @@
 <div class="toasts" id="toasts" role="status"></div>
 
 <script type="module" src="js/app.js"></script>
+<script src="js/dashdrag.js" defer></script>
+<script src="js/pvdrag.js" defer></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ import manifold3d as mf
 import numpy as np
 import trimesh
 
-from . import colors, mesh
+from . import colors, footing, mesh
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -24,6 +24,9 @@ MIN_WALL = 2 * NOZZLE  # thinner than two lines: the slicer drops or weakens it
 OVERHANG_DEG = 50  # steeper than this from vertical needs support (PLA, CC2 cooling)
 BED_TOL = 0.25  # mm above the lowest point still counted as touching the plate
 SLICE_STEP = 1.0  # mm between analysed sections (upper bound 300 sections)
+CHANGE_LAYER = 0.2  # mm: the CC2's standard layer, for the colour-change estimate before slicing
+CHANGE_MIN = 1.0  # minutes per colour change (unload, purge, wipe) as the slicer counts them
+CHANGE_G = 0.25  # grams purged per change in the balanced mode (Torsado: 135 m for 1751 changes)
 
 
 def manifold(v: np.ndarray, f: np.ndarray) -> mf.Manifold | None:
@@ -69,7 +72,9 @@ def analyze(
     """Warnings for this model at this size and orientation, worst first."""
     if not height_mm and mesh.info(path).get("unitless"):
         height_mm = mesh.DEFAULT_AI_HEIGHT_MM
-    v, f, _, _ = colors.solid(path, {}, height_mm=height_mm, rotate=rotate)
+    # each colour on the spool the workshop suggests for it: the changes counted are the ones that will happen
+    slot_of = {c["index"]: c["slot"] for c in colors.analyze(path)["colours"]}
+    v, f, slots, _ = colors.solid(path, slot_of, height_mm=height_mm, rotate=rotate)
     tm = trimesh.Trimesh(v, f, process=False)
     size = np.ptp(v, axis=0)
     out: list[dict[str, Any]] = []
@@ -81,7 +86,7 @@ def analyze(
         detail: str,
         fix: dict[str, Any] | None = None,
         label: str = "",
-        also: list[dict[str, str]] | None = None,
+        also: list[dict[str, Any]] | None = None,
     ) -> None:
         out.append(
             {
@@ -114,6 +119,10 @@ def analyze(
             f"Seulement {contact:.0f} mm² posés à plat : la pièce risque de se décoller en cours d'impression.",
             {"advanced": {"bordure": "exterieure", "largeur_bordure": 6}, "orient": True},
             "Ajouter une bordure et chercher la meilleure face",
+            # a rounded foot (scans, generated models): shave it flat on a copy, the original kept
+            [{"label": "Aplatir le pied (copie)", "action": "flatten"}]
+            if path.suffix.lower() in footing.MESH_FORMATS
+            else [],
         )
     elif tall > 4 and size[2] > 40:
         add(
@@ -177,6 +186,23 @@ def analyze(
             f"{floating} partie(s) séparée(s) ne reposent sur rien : elles tomberaient.",
             {"supports": "arbre"},
             "Activer les supports",
+        )
+
+    # --- colour changes: a colour beside another on the same layer costs a change at every layer ----
+    changes, mixed = colour_changes(v, f, slots)
+    if changes >= 150:
+        hours = changes * CHANGE_MIN / 60
+        add(
+            "bad" if changes >= 600 else "warn",
+            "changements",
+            "Beaucoup de changements de couleur",
+            f"Environ {changes} changements de couleur ({mixed} % des couches mélangent plusieurs couleurs) : "
+            f"à peu près {hours:.0f} h et {changes * CHANGE_G:.0f} g de purge en plus de la pièce, à 0,2 mm de couche. "
+            "Pour réduire : couches plus épaisses (0,28 mm), « Simplifier les couleurs », "
+            "ou imprimer chaque couleur à part et coller les pièces.",
+            {"thick_layers": True, "simplify": "fort"},
+            "Couches épaisses + couleurs simplifiées",
+            [{"label": "Imprimer chaque couleur à part", "fix": {"by_colour": True}}],
         )
 
     # --- thin walls -------------------------------------------------------------
@@ -303,3 +329,35 @@ def _notes(path: Path) -> list[dict[str, Any]]:
     if rep.get("coloured"):
         items.append("Couleurs conservées")
     return [{"title": "Maillage réparé", "items": items, "from": rep.get("from")}]
+
+
+def colour_changes(v: np.ndarray, f: np.ndarray, slots: np.ndarray) -> tuple[int, int]:
+    """Colour changes the slicer will make, counted before slicing: at each 0.2 mm layer the colours
+    whose faces cross it; a layer with k colours costs k - 1 changes, and a one-colour layer that
+    follows another colour costs one more. Returns (changes, % of layers that mix colours)."""
+    ids = np.unique(slots)
+    if len(ids) < 2:
+        return 0, 0
+    z = v[f][:, :, 2]
+    lo = np.ceil(z.min(1) / CHANGE_LAYER).astype(int)
+    hi = np.floor(z.max(1) / CHANGE_LAYER).astype(int)
+    n = int(hi.max(initial=0)) + 2
+    present = np.zeros((len(ids), n), bool)
+    for i, s in enumerate(ids):
+        m = (slots == s) & (hi >= lo)
+        diff = np.zeros(n + 1, int)
+        np.add.at(diff, lo[m], 1)
+        np.add.at(diff, hi[m] + 1, -1)
+        present[i] = np.cumsum(diff)[:n] > 0
+    k = present.sum(0)
+    used = k > 0
+    changes = int(np.maximum(k - 1, 0).sum())
+    single = np.where(k == 1, present.argmax(0), -1)[used]
+    last = -1
+    for c in single:  # one-colour layers in a row: a change when the colour switches
+        if c >= 0 and last >= 0 and c != last:
+            changes += 1
+        if c >= 0:
+            last = c
+    mixed = int(round(100 * (k > 1).sum() / max(int(used.sum()), 1)))
+    return changes, mixed

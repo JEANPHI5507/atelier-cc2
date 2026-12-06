@@ -74,6 +74,22 @@ def _new_model_path(name: str) -> Path:
     return dest
 
 
+def _same_model(name: str, data: bytes) -> Path | None:
+    """A file of the library with exactly these bytes and this kind (the same model imported again)."""
+    suffix, digest = Path(name).suffix.lower(), None
+    if not config.MODELS_DIR.is_dir():
+        return None
+    for p in config.MODELS_DIR.iterdir():
+        if p.name.startswith(".") or p.suffix.lower() != suffix or not p.is_file():
+            continue
+        if p.stat().st_size != len(data):
+            continue
+        digest = digest or hashlib.sha256(data).digest()
+        if hashlib.sha256(p.read_bytes()).digest() == digest:
+            return p
+    return None
+
+
 def _base_args(body: Any) -> dict[str, Any]:
     """The slicing choices of a request, as prepare_and_slice takes them (comparisons and estimates)."""
     return {
@@ -164,6 +180,7 @@ class AssistantIn(BaseModel):
     zone: dict[str, Any] | None = (
         None  # the spot the user picked in the 3D view: {point: [x, y, z] mm (file axes), rayon}
     )
+    photo: str | None = None  # a photo the user joined (name in the library's .croquis folder)
 
 
 class PartIn(BaseModel):
@@ -203,6 +220,17 @@ class BackupAutoIn(BaseModel):
     vers: str | None = None
 
 
+class GrandFormatIn(BaseModel):
+    hauteur: float
+    interdites: list[dict[str, Any]] = []  # zones where no cut may pass (grandformat.parse_zones)
+    biais: bool = True  # slanted cut planes too
+    vision: bool = False  # let the vision model choose among the candidate cuts
+    usage: str = "decoratif"
+    supports: bool | str = False
+    quality: str = slicer.DEFAULT_QUALITY
+    infill: int | None = None
+
+
 class PrepareIn(BaseModel):
     mapping: dict[int, int] = {}  # source colour index -> CANVAS slot (1..4)
     filaments: list[str] = ["PLA"]  # filament per slot
@@ -213,6 +241,7 @@ class PrepareIn(BaseModel):
     height_mm: float | None = None
     mode: str = printprep.DEFAULT_MODE
     split: bool = True
+    by_colour: bool = False  # each colour printed on its own plate, the pieces glued afterwards
     slot_colours: dict[int, str] | None = None  # colours of the spools really loaded
     palette: list[str | None] | None = (
         None  # repaint the model with these spool colours (slot 1 first)
@@ -374,8 +403,12 @@ def lab_router(cfg: config.Config) -> APIRouter:
             from . import importlink
 
             got = importlink._from_zip(data)  # a zip of models unpacks, same as from a link
-            names = []
+            names, existing = [], []
             for n, d in got:
+                if same := _same_model(n, d):  # already in the library: no second copy
+                    names.append(same.name)
+                    existing.append(same.name)
+                    continue
                 dest = _new_model_path(n)
                 dest.write_bytes(d)
                 names.append(dest.name)
@@ -383,8 +416,10 @@ def lab_router(cfg: config.Config) -> APIRouter:
             if not names:
                 raise HTTPException(400, "l'archive ne contient aucun modèle")
             if len(names) == 1:
-                return {"name": dest.name, "names": names, "plates": []}
-            return {"name": names[0], "names": names}
+                return {"name": names[0], "names": names, "plates": [], "existing": existing}
+            return {"name": names[0], "names": names, "existing": existing}
+        if same := _same_model(name, data):  # the same file imported again: open the one already there
+            return {"name": same.name, "names": [same.name], "plates": [], "existing": [same.name]}
         dest = _new_model_path(name)
         with dest.open("wb") as out:
             out.write(data)
@@ -451,8 +486,12 @@ def lab_router(cfg: config.Config) -> APIRouter:
             raise HTTPException(422, str(e)) from None
         except (OSError, httpx.HTTPError) as e:  # network trouble: say it plainly
             raise HTTPException(502, f"Téléchargement impossible : {type(e).__name__}") from None
-        names = []
+        names, existing = [], []
         for name, data in got:
+            if same := _same_model(name, data):  # already in the library: no second copy
+                names.append(same.name)
+                existing.append(same.name)
+                continue
             dest = _new_model_path(name)
             dest.write_bytes(data)
             if (
@@ -467,7 +506,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 dest = converted
             names.append(dest.name)
             names += _split_plates(dest)["plates"]
-        return {"names": names}
+        return {"names": names, "existing": existing}
 
     @r.delete("/models/{name}")
     def delete_model(name: str) -> dict[str, bool]:
@@ -507,6 +546,8 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 "filaments": slicer.filaments(),
                 "default_quality": slicer.DEFAULT_QUALITY,
                 "advanced": settings.spec(),
+                # one piece at a time: the CC2's limits, shown before slicing rather than as a refusal
+                "by_object": dict(zip(("gap_mm", "height_mm"), slicer.clearances(), strict=True)),
                 "usages": [
                     {"value": k, "label": u["label"], "hint": u["hint"], "quality": u["quality"]}
                     for k, u in printprep.USAGES.items()
@@ -779,7 +820,14 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 palette = tuple(
                     next((t["color"] for t in trays if t["pos"] == k), None) for k in range(4)
                 )
-                p = await asyncio.to_thread(colors.analyze, src, palette)
+                lost = spools.merged(a["colours"], trays)
+                if lost:  # repainting would fuse two distinct colours on one spool: keep the model's own
+                    res["warnings"] = spools.merged_warnings(lost) + res["warnings"]
+                p = (
+                    {"palette": None}
+                    if lost
+                    else await asyncio.to_thread(colors.analyze, src, palette)
+                )
                 if p["palette"]:
                     far = spools.far_colours(a["colours"], trays)
                     res = spools.match(
@@ -790,6 +838,9 @@ def lab_router(cfg: config.Config) -> APIRouter:
                     )
         except ValueError as err:
             raise HTTPException(422, str(err)) from err
+        res["to_load"] = (
+            spools.to_load(a["colours"], trays) if a["source"] != "sans couleur" else []
+        )
         cols = res.get("colours") or a["colours"]
         vol = (await asyncio.to_thread(mesh.info, src)).get("volume_cm3")
         res["needs"] = spools.needs(
@@ -941,6 +992,78 @@ def lab_router(cfg: config.Config) -> APIRouter:
         except ValueError as err:
             raise HTTPException(422, str(err)) from err
 
+    def _zones_arg(interdites: str | None) -> list[dict[str, Any]]:
+        try:
+            z = json.loads(interdites) if interdites else []
+        except ValueError as err:
+            raise HTTPException(422, "interdites : JSON illisible") from err
+        if not isinstance(z, list):
+            raise HTTPException(422, "interdites : une liste de zones")
+        return z
+
+    @r.get("/models/{name}/grand-format")
+    async def grand_format_plan(
+        name: str,
+        hauteur: float,
+        interdites: str | None = None,
+        biais: bool = True,
+        vision: bool = False,
+    ) -> dict[str, Any]:
+        """Large format, step 1: pieces, cut planes, positions and alerts for this final height."""
+        from . import grandformat
+
+        try:
+            return await asyncio.to_thread(
+                grandformat.plan, _model_path(name), hauteur, _zones_arg(interdites), biais, vision
+            )
+        except ValueError as err:
+            raise HTTPException(422, str(err)) from err
+
+    @r.get("/models/{name}/grand-format.glb")
+    async def grand_format_glb(
+        name: str,
+        hauteur: float,
+        interdites: str | None = None,
+        biais: bool = True,
+        vision: bool = False,
+    ) -> Response:
+        """The same plan as a 3D view: one colour per piece, a translucent quad on each cut plane."""
+        from . import grandformat
+
+        try:
+            _, glb = await asyncio.to_thread(
+                grandformat.preview,
+                _model_path(name),
+                hauteur,
+                _zones_arg(interdites),
+                biais,
+                vision,
+            )
+        except ValueError as err:
+            raise HTTPException(422, str(err)) from err
+        return Response(glb, media_type="model/gltf-binary")
+
+    @r.post("/models/{name}/grand-format/trancher")
+    async def grand_format_slice(name: str, body: GrandFormatIn) -> dict[str, Any]:
+        """Large format, step 2 (after the plan was seen): slice every piece, return the balance."""
+        from . import grandformat
+
+        try:
+            return await asyncio.to_thread(
+                grandformat.executer,
+                _model_path(name),
+                body.hauteur,
+                body.interdites,
+                body.biais,
+                body.vision,
+                usage=body.usage,
+                supports=body.supports,
+                quality=body.quality,
+                infill=body.infill,
+            )
+        except (ValueError, slicer.SliceError) as err:
+            raise HTTPException(422, str(err)) from err
+
     orient_cache: dict[tuple, list[dict[str, Any]]] = {}
 
     @r.get("/models/{name}/orientations")
@@ -1026,7 +1149,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 path.stat().st_size,
                 body.height_mm,
                 tuple(body.rotate),
-                str(body.supports) != "False",
+                False,  # the brain sees the overhangs as they are, supports or not in the panel
                 body.advanced.get("bordure") in ("exterieure", "oreilles"),
                 body.split,
             )
@@ -1036,7 +1159,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                     path,
                     height_mm=body.height_mm,
                     rotate=tuple(body.rotate),
-                    supports=body.supports not in (False, "False", "aucun", ""),
+                    supports=False,
                     brim=body.advanced.get("bordure") in ("exterieure", "oreilles"),
                     split=body.split,
                 )
@@ -1210,10 +1333,47 @@ def lab_router(cfg: config.Config) -> APIRouter:
         except (ValueError, OSError) as err:
             raise HTTPException(422, str(err)) from err
 
+    @r.post("/models/{name}/flatten")
+    async def flatten_model(
+        name: str,
+        rx: float = 0,
+        ry: float = 0,
+        rz: float = 0,
+        height: float | None = None,
+        depth: float | None = None,
+    ) -> dict[str, Any]:
+        """Copy laid as chosen, its lowest millimetres shaved flat for a real footing (original untouched)."""
+        from . import footing
+
+        try:
+            return await asyncio.to_thread(
+                footing.flatten,
+                _model_path(name),
+                rotate=(rx, ry, rz),
+                height_mm=height,
+                depth_mm=depth,
+            )
+        except (ValueError, OSError) as err:
+            raise HTTPException(422, str(err)) from err
+
     def _assistant_msg(body: AssistantIn) -> str:
         """The message plus, when the user picked a spot in the 3D view, that spot spelled out in the
         model file's own axes as heard from a sighted helper (x, y, z left as loaded, rayon in mm).
         """
+        from . import contour
+
+        if body.photo:
+            ph = contour.photos_dir() / Path(body.photo).name
+            if ph.is_file():
+                body = body.model_copy(
+                    update={
+                        "message": body.message[:2000]
+                        + f"\n[PHOTO jointe par l'utilisateur : « {ph.name} », chemin {ph} — regarde-la "
+                        "(read_file). Pour en faire une pièce plate : piece_depuis_photo avec photo = "
+                        f"« {ph.name} » et la taille réelle du plus grand côté.]",
+                        "photo": None,
+                    }
+                )
         pt, z = (body.zone or {}).get("point"), body.zone or {}
         if not (
             isinstance(pt, list) and len(pt) == 3 and all(isinstance(v, (int, float)) for v in pt)
@@ -1247,6 +1407,61 @@ def lab_router(cfg: config.Config) -> APIRouter:
             raise HTTPException(
                 503, f"Mistral injoignable ({type(err).__name__}) : réessaie"
             ) from err
+
+    @r.post("/croquis")
+    async def croquis_upload(file: UploadFile = File(...)) -> dict[str, str]:
+        """A photo for the assistant (a flat object to copy, a sketch): kept in the library's .croquis."""
+        from . import contour
+
+        try:
+            out = await asyncio.to_thread(
+                contour.save_photo, await file.read(), file.filename or "photo.jpg"
+            )
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        return {"name": out.name}
+
+    @r.get("/croquis/{name}")
+    def croquis_file(name: str) -> FileResponse:
+        from . import contour
+
+        p = contour.photos_dir() / Path(name).name
+        if not p.is_file() or p.suffix.lower() not in {".jpg", ".png"}:
+            raise HTTPException(404, "photo introuvable")
+        return FileResponse(p)
+
+    @r.post("/assistant")
+    async def assistant_free(body: AssistantIn) -> dict[str, Any]:
+        """The assistant with no model open: it can make one (made-to-measure parts, Blender)."""
+        try:
+            return await asyncio.to_thread(
+                assistant.chat, "", _assistant_msg(body), body.history, body.conversation
+            )
+        except ValueError as err:
+            raise HTTPException(422, str(err)) from err
+        except httpx.HTTPError as err:
+            raise HTTPException(
+                503, f"Mistral injoignable ({type(err).__name__}) : réessaie"
+            ) from err
+
+    @r.post("/assistant/stream")
+    async def assistant_free_stream(body: AssistantIn) -> StreamingResponse:
+        """The same, as a live journal (server-sent events)."""
+
+        def journal():
+            try:
+                for ev in assistant.chat_events(
+                    "", _assistant_msg(body), body.history, body.conversation
+                ):
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            except ValueError as err:
+                yield f"data: {json.dumps({'type': 'erreur', 'texte': str(err)}, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(
+            journal(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @r.post("/models/{name}/assistant/stream")
     async def assistant_stream(
@@ -1325,6 +1540,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 height_mm=body.height_mm,
                 mode=body.mode,
                 split=body.split,
+                by_colour=body.by_colour,
                 slot_colours=body.slot_colours,
                 plate=body.plate,
                 advanced=body.advanced,

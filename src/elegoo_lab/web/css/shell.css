@@ -1,30 +1,7 @@
-/* Atelier CC2 — coque unifiée : barre latérale + en-tête + onglets, design « premium » partout. */
-.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
-.mainwrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.side { display: flex; flex-direction: column; gap: 14px; padding: 16px 12px; background: var(--surface); border-right: 1px solid var(--line); min-height: 0; overflow-y: auto; }
-.side .brand { padding: 2px 8px; font-size: 15.5px; font-weight: 700; }
-.side .brand .logo { width: 30px; height: 30px; border-radius: 9px; }
-.side .seg { flex-direction: column; gap: 3px; padding: 0; background: none; border: 0; border-radius: 0; }
-.side .seg button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 11px; border-radius: 10px; text-align: left; font-weight: 550; transition: background .15s, color .15s; }
-.side .seg button:hover { background: var(--raised); color: var(--txt); }
-.side .seg button.on { background: var(--acc-soft); color: var(--acc); box-shadow: none; }
-.side-card { margin-top: auto; display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
-.side-card b { display: block; font-size: 13px; }
-.side-card small { color: var(--faint); font-size: 11.5px; }
-.side-card .led { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: none; box-shadow: 0 0 8px var(--ok); }
-.side-card .led.off { background: var(--faint); box-shadow: none; }
-header { box-shadow: 0 1px 0 var(--line); }
+/* Tableau de bord (R2.13), dans la coque R3 : la barre latérale, l'en-tête et le téléphone sont réglés dans app.css */
 #dash, #lab, #pv, #gal, #start { animation: tab-in .22s ease-out; }
 @keyframes tab-in { from { opacity: 0; } to { opacity: 1; } }
 
-/* écran moyen : la barre latérale se réduit à ses icônes pour laisser la place à l'atelier (3 colonnes) */
-@media (min-width: 901px) and (max-width: 1499px) {
-  .shell { grid-template-columns: 64px minmax(0, 1fr); }
-  .side { align-items: center; padding: 14px 8px; }
-  .side .brand span, .side .seg button span, .side-card > div { display: none; }
-  .side .brand { padding: 0; } .side .seg button { justify-content: center; padding: 11px 0; }
-  .side-card { border: 0; background: none; padding: 6px; }
-}
 
 /* ---- tableau de bord ---- */
 #dash { height: 100%; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
@@ -130,7 +107,6 @@ header { box-shadow: 0 1px 0 var(--line); }
 #dash .demo h2 { margin: 0; color: var(--txt); }
 @media (prefers-reduced-motion: no-preference) {
   #dash .scan { animation: mq-scan 3.5s linear infinite; }
-  .side-card .led:not(.off) { animation: mq-pulse 2s ease-in-out infinite; }
   #dash .st.run { animation: mq-pulse 1.6s ease-in-out infinite; }
   #dash .spark polyline { animation: mq-draw 1.8s ease-out both; }
   @keyframes mq-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
@@ -138,28 +114,10 @@ header { box-shadow: 0 1px 0 var(--line); }
   @keyframes mq-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 }
 
-/* ---- tablette : l'en-tête reste, la barre latérale devient une rangée d'onglets ---- */
-@media (max-width: 900px) {
-  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .side { flex-direction: row; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
-  .side .brand, .side-card { display: none; }
-  .side .seg { flex-direction: row; flex: 1; }
-  .side .seg button { justify-content: center; padding: 8px 4px; font-size: 13px; }
-  .side .seg button span { display: inline; }
-  header .seg { all: unset; }
-}
-/* ---- téléphone : onglets en bas, sous le pouce ---- */
 @media (max-width: 600px) {
-  .shell { grid-template-rows: minmax(0, 1fr); }
-  .side { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 0; border: 0; }
-  .side .seg { gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
-  .side .seg button { flex-direction: column; gap: 2px; min-height: 52px; font-size: 11px; padding: 4px 0; }
-  .side .seg button svg.i { width: 20px; height: 20px; }
-  .side .seg button.on { background: var(--acc-soft); }
   #dash { padding: 12px; }
   #dash .grid { grid-template-columns: minmax(0, 1fr); }
   #dash .view3d { grid-column: span 1; }
-  main { padding-bottom: calc(var(--tabbar, 64px) + env(safe-area-inset-bottom)); }
 }
 
 /* les classes génériques de l'atelier (.st, .spool, .bar) ne doivent pas déborder dans le tableau de bord */
@@ -169,24 +127,8 @@ header { box-shadow: 0 1px 0 var(--line); }
 #dash .bar.slim { width: 90px; }
 #dash .spark { margin-top: 0; }
 
-.m-logo { display: none; }
-/* ---- téléphone : en-tête compacte sur UNE ligne, tableau de bord en 2 colonnes ---- */
+/* ---- téléphone : tableau de bord en 2 colonnes ---- */
 @media (max-width: 600px) {
-  header { flex-wrap: nowrap; height: 56px; padding: 6px 12px; gap: 6px; row-gap: 0; }
-  .m-logo { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; color: #fff; background: linear-gradient(135deg, var(--acc), #ff4d2f); }
-  .m-logo svg.i { width: 16px; height: 16px; }
-  header .btn span:not(.led), header .btn small { display: none; }
-  header .btn { width: 40px; height: 40px; min-height: 40px; padding: 0; flex: none; }
-  header #mode, header #lang { width: auto; padding: 0 6px; font-size: 12px; }
-  header #ai-open, header #board-open, header #install { display: none; }
-  header .themes { flex: none; }
-  header .grow { display: none; }
-  header [data-cap] { height: 40px; } header [data-cap]::after { display: none; }
-  header .themes[data-cap] { width: 36px; }
-  header .pill#printer { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 8px; }
-  #printer-txt { display: inline; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
-  #printer-temp { display: none; }
-  .side .seg button { font-size: 10.5px; font-weight: 600; letter-spacing: -.01em; }
   #dash .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   #dash .kpis > .kpi:nth-child(3), #dash .kpis > .kpi:nth-child(4) { grid-column: span 2; }
   #dash .kpi { padding: 12px 14px; }
@@ -211,3 +153,47 @@ header { box-shadow: 0 1px 0 var(--line); }
 .job-top-t { min-width: 0; }
 @media (max-width: 600px) { #pv-state, #pv-file { font-size: 18px; line-height: 1.25; } }
 #dash .hello #hello-name { max-width: 100%; }
+
+/* ---- grands écrans : tout tient dans la fenêtre, les cartes s'adaptent à sa taille ---- */
+@media (min-width: 1101px) {
+  #dash { overflow: hidden; padding: clamp(12px, 1.4vh, 22px); gap: clamp(10px, 1.6vh, 18px); }
+  #dash > * { min-height: 0; }
+  #dash .hello { flex: none; padding: clamp(10px, 1.8vh, 22px) 24px; }
+  #dash .hello h1 { font-size: clamp(20px, 2.6vh, 28px); }
+  #dash .ring-wrap, #dash .ring { width: clamp(56px, 8vh, 92px); height: clamp(56px, 8vh, 92px); }
+  #dash .kpis { flex: none; gap: clamp(10px, 1.6vh, 18px); }
+  #dash .kpi { padding: clamp(10px, 1.8vh, 20px) 20px; gap: clamp(4px, 1vh, 10px); }
+  #dash .kpi-v { font-size: clamp(24px, 3.6vh, 38px); }
+  #dash .spool svg { width: clamp(32px, 4.6vh, 52px); height: clamp(32px, 4.6vh, 52px); }
+  #dash .grid { flex: 1; min-height: 0; gap: clamp(10px, 1.6vh, 18px); grid-template-columns: 2fr 1.2fr 1fr 1fr; grid-template-rows: minmax(0, 1fr); }
+  #dash .view3d { grid-column: auto; }
+  #dash .grid > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  #dash .plate, #dash .cam-view { flex: 1; height: auto; min-height: 0; }
+  #dash .qlist, #dash .flist { flex: 1; min-height: 0; overflow: auto; }
+}
+/* fenêtre plus étroite : 2 colonnes, 2 rangées, toujours dans la hauteur de la fenêtre */
+@media (min-width: 601px) and (max-width: 1500px) and (min-height: 600px) {
+  #dash .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  #dash { overflow: hidden; }
+  #dash .grid { flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  #dash .view3d { grid-column: auto; }
+  #dash .grid > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  #dash .plate, #dash .cam-view { flex: 1; height: auto; min-height: 0; }
+  #dash .qlist, #dash .flist { flex: 1; min-height: 0; overflow: auto; }
+}
+
+/* caméra : toute l'image visible (pas de recadrage), carte plus large ; listes sans défilement horizontal */
+#dash .cam-view { background: #050607; }
+#dash .cam-view img { object-fit: contain !important; }
+#dash .qlist, #dash .flist { overflow-x: hidden; }
+#dash .qlist li, #dash .flist li { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 1101px) {
+  #dash .grid { grid-template-columns: 1.5fr 1.7fr 0.9fr 1fr; }
+}
+
+/* cartes déplaçables */
+#dash .card.dragging { opacity: .45; }
+#dash .card.drop-target { outline: 2px dashed var(--acc); outline-offset: -2px; }
+#dash .card:hover { transform: none; }

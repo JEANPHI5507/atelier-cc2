@@ -962,12 +962,19 @@ $('shp-go').onclick = async () => {
   b.disabled = false; b.textContent = 'Créer le fichier';
 };
 
+/* what an import did, in words: the same file again is opened, not copied a second time */
+function addedText(names, existing, asked) {
+  const fresh = names.filter(n => !existing.includes(n));
+  if (names.length === 1 && existing.length) return `Déjà dans la bibliothèque : ${names[0]} (ouvert, pas de copie en double)`;
+  if (names.length === 1) return !asked || names[0] === asked ? 'Ajouté : ' + names[0] : `Ajouté sous le nom ${names[0]} (le nom existait déjà)`;
+  return `${fresh.length} modèle${fresh.length > 1 ? 's' : ''} ajouté${fresh.length > 1 ? 's' : ''}` + (existing.length ? `, ${existing.length} déjà dans la bibliothèque` : '');
+}
 async function upload(list) {
   const added = [];
   for (const file of list) {
     const fd = new FormData(); fd.append('file', file);
     try { const r = await api('/models', { method: 'POST', body: fd }); added.push(...(r.names || [r.name]));
-      toast((r.names || []).length > 1 ? `${r.names.length} modèles ajoutés` : (r.name === file.name ? 'Ajouté : ' + r.name : `Ajouté sous le nom ${r.name} (le nom existait déjà)`), 'ok'); } catch (e) { toast(file.name + ' : ' + e.message, 'bad'); }
+      toast(addedText(r.names || [r.name], r.existing || [], file.name), 'ok'); } catch (e) { toast(file.name + ' : ' + e.message, 'bad'); }
   }
   await loadFiles();
   if (added.length === 1) select(files.find(f => f.name === added[0]));
@@ -979,7 +986,7 @@ $('link-form').onsubmit = async e => {
   const go = $('link-go'); go.disabled = true; go.innerHTML = '<span class="spin"></span>Téléchargement…';
   try {
     const r = await api('/models/from-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: $('link-url').value }) });
-    $('link').close(); toast(r.names.length > 1 ? `${r.names.length} modèles ajoutés` : 'Ajouté : ' + r.names[0], 'ok');
+    $('link').close(); toast(addedText(r.names, r.existing || []), 'ok');
     await loadFiles(); if (r.names.length === 1) select(files.find(f => f.name === r.names[0]));
   } catch (err) { toast(err.message, 'bad'); }
   go.disabled = false; go.textContent = 'Importer';
@@ -998,8 +1005,9 @@ document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
 });
 function clearSelection() {
   sel = null; $('prep').hidden = $('ready').hidden = true; $('nosel').hidden = false; $('chips').innerHTML = '';
+  chatFree();
   if (current) dropCurrent(); hint('Choisis un modèle dans la bibliothèque', 'Glisser pour tourner · molette pour zoomer');
-  document.querySelectorAll('#mnav button:not([data-m="lib"])').forEach(b => b.disabled = true); $('mnext').hidden = true; mview('lib');
+  document.querySelectorAll('#mnav button[data-m="prep"]').forEach(b => b.disabled = true); $('mnext').hidden = true; mview('lib');   // « Aperçu » stays: the assistant lives there
 }
 
 /* selection */
@@ -1039,8 +1047,11 @@ async function select(f) {
   $('c-note').textContent = 'Détection des couleurs…'; $('c-list').innerHTML = $('c-spools').innerHTML = '';
   needs = {}; stockLeft = {};
   $('chat-sec').hidden = false;
+  $('chat-in').placeholder = $('chat-in').dataset.ph || $('chat-in').placeholder;
+  if ($('chat-note').dataset.txt) $('chat-note').textContent = $('chat-note').dataset.txt;
   $('ia-note').hidden = true;
   if (chatSel !== f.name) { chatHist = []; $('chat-log').innerHTML = ''; chatConvNew(); $('chat-sug').hidden = false; }   // the conversation follows the model
+  if (chatSel !== f.name && phone.matches) { $('chat-sec').classList.add('folded'); $('chat-fold').textContent = '▴'; }   // phone: the piece first, the assistant one tap away
   chatSel = f.name;
   const [inf, col] = await Promise.allSettled([api(`/models/${encodeURIComponent(f.name)}/info`), api(`/models/${encodeURIComponent(f.name)}/colors`)]);
   if (sel !== f) return;
@@ -1067,6 +1078,8 @@ async function select(f) {
   renderColours();
 }
 
+const du = n => (/^[aeiouy]/i.test(n) ? "de l'" : 'du ') + n;   // « du jaune », « de l'orange »
+const andList = xs => xs.map(du).join(', ').replace(/, ([^,]*)$/, ' et $1');
 function renderColours() {
   const cs = analysis.colours, multi = cs.length > 1;
   $('c-note').textContent = multi
@@ -1077,7 +1090,8 @@ function renderColours() {
   if (matched) {
     $('c-match').hidden = false;
     $('c-match').innerHTML = matched.line
-      + (compact ? (w.length ? `<div class="warnline">⚠ ${w.length > 1 ? w.length + ' couleurs' : 'Une couleur'} sans bobine proche : la plus proche est utilisée.</div>` : '')
+      + (compact ? (matched.toLoad?.length ? `<div class="warnline">⚠ Pour être fidèle, charge ${esc(andList(matched.toLoad))} : aucune bobine chargée n'en est proche, la plus proche est utilisée.</div>`
+        : w.length ? `<div class="warnline">⚠ ${w.length > 1 ? w.length + ' points' : 'Un point'} à vérifier sur les bobines : touche Modifier.</div>` : '')
         : w.map(x => `<div class="warnline">⚠ ${esc(x)}</div>`).join(''))
       + `<button class="btn ghost c-edit" id="c-edit">${compact ? 'Modifier' : 'Réduire'}</button>`;
     $('c-edit').onclick = () => { colEdit = !colEdit; renderColours(); };
@@ -1097,6 +1111,8 @@ function renderColours() {
   if (sel) preview(sel, mapString());
   const used = new Set(Object.values(mapping)), top = Math.max(...used);
   $('mode-box').hidden = top < 2;
+  $('bycol-box').hidden = top < 2; if (top < 2) $('by-colour').checked = false;
+  $('bycol-note').hidden = !$('by-colour').checked;
   const opts = v => (cfg?.filaments || ['PLA']).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const left = s => { const g = stockLeft[s]; return g == null ? ''
     : `<div class="note" style="margin:3px 0 0${g < stockLow ? ';color:var(--bad)': ''}">il reste ~${Math.round(g)} g${g < stockLow ? ' · presque vide' : ''}</div>`; };
@@ -1167,7 +1183,22 @@ function sizeNote() {
   $('split-note').hidden = n < 2;
   $('split-note').innerHTML = n < 2 ? '' : `${sizeTxt(dims)} : plus grand que le plateau → <b>environ ${n} pièces</b>${$('split').checked ? ' · <a href="#" id="see-cut">voir la découpe</a>' : ' (découpe désactivée : le tranchage sera refusé)'}.`;
   const link = $('see-cut'); if (link) link.onclick = ev => { ev.preventDefault(); showCut(); };
+  ordreNote(dims);
 }
+/* « Pièce par pièce » has hard limits (the X carriage passes over finished pieces): said as soon as it is
+   chosen, with this model's own height, instead of a refusal after slicing */
+function ordreNote(dims) {
+  const sel_ = $('adv-ordre'), lim = cfg?.by_object; if (!sel_ || !lim) return;
+  let note = $('ordre-note');
+  if (!note) { note = document.createElement('p'); note.id = 'ordre-note'; note.className = 'note'; note.style.margin = '6px 0 0'; sel_.after(note); }
+  note.hidden = sel_.value !== 'suite';
+  if (note.hidden) return;
+  const h = dims ? dims[2] : null, mm = x => Math.round(x).toString();
+  const tooTall = h != null && h > lim.height_mm + 0.01;
+  note.innerHTML = `Pièce par pièce : chaque pièce doit faire au plus <b>${mm(lim.height_mm)} mm de haut</b> (le chariot passe au-dessus des pièces finies) et rester à <b>${mm(lim.gap_mm)} mm</b> des autres. Un seul exemplaire à la fois.`
+    + (tooTall ? `<br><span style="color:var(--bad)">⚠ Ce modèle fait ${mm(h)} mm de haut : trop haut pour ce mode, il sera refusé.${$('bycol-box').hidden ? ' Réduis la hauteur ou reviens en couche par couche.' : ' Pour supprimer les changements de couleur, préfère « Imprimer chaque couleur à part ».'}</span>` : '');
+}
+const planTxt = p => `${p.axis} = ${p.mm} mm${p.angle ? ` (∠${p.angle > 0 ? '+' : ''}${p.angle}° → ${p.toward})` : ''}`;
 async function showCut() {
   if (!sel) return;
   const q = `height=${+$('height').value || ''}&map=${encodeURIComponent(mapString())}&pal=${encodeURIComponent(palString())}`, f = sel;
@@ -1175,7 +1206,7 @@ async function showCut() {
   try {
     const plan = await api(`/models/${encodeURIComponent(f.name)}/cut-plan?${q}`);
     if (sel !== f) return;
-    $('split-note').innerHTML = `Coupes aux endroits les plus fins : ${plan.planes.map(p => `${p.axis} = ${p.mm} mm`).join(', ')} → <b>${plan.pieces.length} pièces</b>, ${plan.pins} chevilles. `
+    $('split-note').innerHTML = `Coupes aux endroits les plus fins : ${plan.planes.map(planTxt).join(', ')} → <b>${plan.pieces.length} pièces</b>, ${plan.pins} chevilles. `
       + plan.pieces.map((p, i) => `Pièce ${i + 1} : ${sizeTxt(p.size_mm)}`).join(' · ') + ' · <a href="#" id="see-model">revoir le modèle</a>';
     $('see-model').onclick = ev => { ev.preventDefault(); previewKey = ''; preview(sel, mapString()); sizeNote(); };
     if (!renderer) return;
@@ -1187,6 +1218,57 @@ async function showCut() {
   } catch (e) { $('split-note').textContent = 'Découpe impossible : ' + e.message; }
 }
 $('height').oninput = sizeNote; $('split').onchange = sizeNote;
+$('by-colour').onchange = () => { $('bycol-note').hidden = !$('by-colour').checked; scheduleAdvice(); };
+
+/* large format: the plan is seen (coloured pieces, cut planes) before anything is sliced */
+let gfKey = '';
+function gfArgs() {
+  const h = +$('gf-height').value;
+  if (!h) throw new Error('indique la hauteur finale voulue');
+  const zones = $('gf-zones').value.split(',').map(t => t.trim()).filter(Boolean).map(t => {
+    const m = t.match(/^(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)$/);
+    if (!m) throw new Error(`zone illisible : « ${t} » (écris de-à en mm, ex. 150-190)`);
+    return { axe: 'Z', de: +m[1].replace(',', '.'), a: +m[2].replace(',', '.') };
+  });
+  return { hauteur: h, interdites: zones, biais: $('gf-biais').checked, vision: $('gf-vision').checked };
+}
+const gfStale = () => { gfKey = ''; $('gf-slice').disabled = true; };
+['gf-height', 'gf-zones', 'gf-biais', 'gf-vision'].forEach(id => $(id).addEventListener('input', gfStale));
+$('gf-preview').onclick = async () => {
+  const f = sel, out = $('gf-out');
+  if (!f) return;
+  try {
+    const a = gfArgs(), q = `hauteur=${a.hauteur}&biais=${a.biais}&vision=${a.vision}&interdites=${encodeURIComponent(JSON.stringify(a.interdites))}`;
+    out.textContent = a.vision ? 'l\'IA regarde le modèle et choisit les coupes… (environ une minute)' : 'calcul de la découpe…';
+    const p = await api(`/models/${encodeURIComponent(f.name)}/grand-format?${q}`);
+    if (sel !== f) return;
+    out.innerHTML = `<b>${p.pieces.length} pièce${p.pieces.length > 1 ? 's' : ''}</b> pour ${sizeTxt(p.taille_mm)}, ${p.chevilles} cheville${p.chevilles > 1 ? 's' : ''}`
+      + (p.plans.length ? ` · coupes : ${p.plans.map(x => `${x.axe} = ${x.mm} mm${x.angle ? ` (∠${x.angle > 0 ? '+' : ''}${x.angle}° → ${x.vers})` : ''}`).join(', ')}` : '')
+      + `<ul>${p.pieces.map(x => `<li>${esc(x.nom)} : ${sizeTxt(x.taille_mm)}${x.pose ? ` · ${esc(x.pose)}` : ''}</li>`).join('')}</ul>`
+      + (p.vision ? `<p class="note">${p.vision.utilisee ? 'Avis de l\'IA suivi' : 'Avis de l\'IA non suivi'} : ${esc(p.vision.commentaire || '')}</p>${p.vision.repli ? `<p class="w warn">${esc(p.vision.repli)}</p>` : ''}` : '')
+      + p.alertes.map(x => `<p class="w ${x.bloquante ? 'bad' : 'warn'}">${esc(x.message)}</p>`).join('');
+    gfKey = q; $('gf-slice').disabled = !p.ok;
+    if (!renderer) return;
+    const g = await new GLTFLoader().loadAsync(`/lab/api/models/${encodeURIComponent(f.name)}/grand-format.glb?${q}`);
+    if (gfKey !== q) return;
+    g.scene.traverse(o => { if (o.isMesh) { o.geometry.computeVertexNormals(); o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, transparent: true }); } });
+    g.scene.rotation.x = Math.PI / 2; previewKey = 'gf';
+    dropCurrent(); show(g.scene); frame(g.scene);
+  } catch (e) { gfStale(); out.textContent = 'Aperçu impossible : ' + e.message; }
+};
+$('gf-slice').onclick = async () => {
+  const f = sel, btn = $('gf-slice'), out = $('gf-out');
+  if (!f || !gfKey) return;
+  btn.disabled = true; out.textContent = 'tranchage de toutes les pièces… (peut durer plusieurs minutes)';
+  try {
+    const r = await api(`/models/${encodeURIComponent(f.name)}/grand-format/trancher`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...gfArgs(), usage: printUsage === 'profil' ? 'decoratif' : printUsage, supports: $('supports').value === 'aucun' ? false : $('supports').value }) });
+    const b = r.bilan;
+    out.innerHTML = `<b>Bilan</b> : ${b.pieces} pièce${b.pieces > 1 ? 's' : ''} · ${esc(b.duree)} · ${b.filament_g} g · ${b.cout_eur} € · ${b.chevilles} cheville${b.chevilles > 1 ? 's' : ''} à coller`
+      + (r.alertes.length ? `<ul>${r.alertes.map(x => `<li>${esc(x.message)}</li>`).join('')}</ul>` : '');
+    toast('Grand format tranché', 'ok'); loadFiles();
+  } catch (e) { out.textContent = 'Tranchage impossible : ' + e.message; }
+  finally { btn.disabled = !gfKey; }
+};
 
 /* print advisor */
 let adviceTimer = 0, adviceSeq = 0;
@@ -1202,6 +1284,7 @@ async function loadAdvice() {
   try {
     const a = await api(`/models/${encodeURIComponent(f.name)}/advice?${q}`);
     if (seq !== adviceSeq || sel !== f) return;
+    if ($('by-colour').checked) a.warnings = a.warnings.filter(w => w.key !== 'changements');   // each colour apart: no change left
     const n = a.warnings.length;
     box.className = 'advice ' + a.verdict;
     box.innerHTML = `<div class="ah"><span class="dot"></span>${n ? `Conseiller : ${n} point${n > 1 ? 's' : ''} à regarder` : 'Conseiller : rien à signaler, prêt à trancher'}</div>`
@@ -1210,7 +1293,10 @@ async function loadAdvice() {
     box.querySelectorAll('[data-orig]').forEach(b => b.onclick = () => select(files.find(x => x.name === b.dataset.orig)));
     box.querySelectorAll('[data-also]').forEach(b => b.onclick = () => {
       const [i, j] = b.dataset.also.split(':').map(Number);
-      if (a.warnings[i].also[j].action === 'defects') toggleDefects(b);
+      const act = a.warnings[i].also[j];
+      if (act.action === 'defects') toggleDefects(b);
+      if (act.action === 'flatten') flattenModel(f, b);
+      if (act.fix) { applyFix(act.fix); b.textContent = '✓ Appliqué'; b.classList.add('done'); }
     });
     box.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => {
       const fix = a.warnings[+b.dataset.fix].fix;
@@ -1229,6 +1315,21 @@ async function repairModel(f, btn) {
   } catch (e) {
     btn.disabled = false; btn.textContent = label;
     toast('Réparation impossible : ' + e.message, 'bad');
+  }
+}
+/* a rounded foot shaved flat, on a copy laid as now (so it opens standing on its new foot) */
+async function flattenModel(f, btn) {
+  const label = btn.textContent, h = +$('height').value || null;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Aplatissement…';
+  try {
+    const q = new URLSearchParams({ rx: rotation[0], ry: rotation[1], rz: rotation[2] }); if (h) q.set('height', h);
+    const r = await api(`/models/${encodeURIComponent(f.name)}/flatten?${q}`, { method: 'POST' });
+    toast(`Copie « ${r.name} » : ${String(r.depth_mm).replace('.', ',')} mm retirés dessous, ${r.foot_mm2} mm² posés à plat au lieu de ${r.contact_mm2}. L'original est gardé.`, 'ok');
+    await loadFiles(); await select(files.find(x => x.name === r.name));
+    if (r.height_mm) { $('height').value = Math.round(r.height_mm * 10) / 10; sizeNote(); scheduleAdvice(); }
+  } catch (e) {
+    btn.disabled = false; btn.textContent = label;
+    toast('Aplatissement impossible : ' + e.message, 'bad');
   }
 }
 /* where a mesh is open (red) or has edges shared by too many faces (orange), drawn on the model */
@@ -1257,7 +1358,14 @@ function applyFix(fix) {
   if (fix.supports) { $('supports').value = fix.supports; $('supports').dispatchEvent(new Event('change')); }
   if (fix.orient) $('orient').checked = true;
   if (fix.split) { $('split').checked = true; }
+  if (fix.by_colour) { $('by-colour').checked = true; $('bycol-note').hidden = false; }
   if (fix.height_mm) $('height').value = fix.height_mm;
+  if (fix.thick_layers) {   // the thickest layer profile on offer: fewer layers, so fewer colour changes
+    const opts = [...$('quality').options], mm = o => parseFloat(o.value) || 0;
+    const best = opts.reduce((a, o) => mm(o) > mm(a) ? o : a, opts[0]);
+    if (best) { $('quality').value = best.value; $('quality').dispatchEvent(new Event('change')); }
+  }
+  if (fix.simplify) { $('simplify').value = fix.simplify; $('simplify').dispatchEvent(new Event('change')); }
   if (fix.advanced) {
     for (const [k, v] of Object.entries(fix.advanced)) { const el = $('adv-' + k); if (el) el.value = v; }
     advCount(); $('adv').open = true;
@@ -1385,7 +1493,7 @@ async function matchSpools(auto = false) {
         + (analysis?.source === 'sans couleur' ? ' : modèle sans couleur, la bobine déjà engagée est gardée.' : '')
       : (r.palette ? 'Repeint avec les couleurs des bobines chargées : ' : `${auto ? 'Associé automatiquement' : 'Associé'} aux bobines chargées : `)
       + r.details.map(d => `<span style="white-space:nowrap"><span class="dot" style="background:${d.hex};display:inline-block;width:9px;height:9px;border-radius:50%"></span> ${r.palette ? `${d.share} %` : '→'} bobine ${(d.tray_pos ?? d.slot - 1) + 1} ${esc(d.tray_name)}${d.de > 25 ? ' <span style="color:var(--warn)">(couleur éloignée)</span>' : ''}</span>`).join(' · '))
-      , warnings: r.warnings };
+      , warnings: r.warnings, toLoad: r.to_load || [] };
     renderColours(); modelLook();
   } catch (e) {
     if (!auto) toast(e.message, 'bad');
@@ -1412,7 +1520,32 @@ async function watchCanvas() {
 setInterval(watchCanvas, 15000);
 
 /* the assistant: the CLI brain acting through the workshop's own tools (repair, size, turn, shape, slice…) */
-let chatHist = [], chatSel = null, chatBusy = false, chatConv = '';
+let chatHist = [], chatSel = null, chatBusy = false, chatConv = '', chatPhoto = null;
+/* a photo for the assistant (a flat object to copy, a sketch): uploaded at once, sent with the next message */
+function chatPhotoShow() {
+  const box = $('chat-att');
+  box.hidden = !chatPhoto;
+  box.innerHTML = chatPhoto ? `<img src="/lab/api/croquis/${encodeURIComponent(chatPhoto)}" alt=""><span>Photo jointe</span><button class="btn ghost" id="chat-att-x" type="button" aria-label="Retirer la photo">✕</button>` : '';
+  if (chatPhoto) $('chat-att-x').onclick = () => { chatPhoto = null; chatPhotoShow(); };
+}
+$('chat-photo').onclick = () => $('chat-photo-in').click();
+$('ia-open').onclick = () => {   // the assistant from the library, phone included (it lives in the view column)
+  if (!sel) chatFree();
+  $('chat-sec').classList.remove('folded'); $('chat-fold').textContent = '▾';
+  if (phone.matches) mview('view');
+  $('chat-sec').scrollIntoView({ block: 'nearest' }); $('chat-in').focus();
+};
+$('chat-photo-in').onchange = async () => {
+  const f = $('chat-photo-in').files[0]; $('chat-photo-in').value = '';
+  if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  try {
+    const r = await api('/croquis', { method: 'POST', body: fd });
+    chatPhoto = r.name; chatPhotoShow();
+    if (!$('chat-in').value.trim()) $('chat-in').value = 'Fais-en une pièce : le plus grand côté mesure … mm, épaisseur 3 mm';
+    $('chat-in').focus();
+  } catch (e) { toast('Photo refusée : ' + e.message, 'bad'); }
+};
 function chatConvNew() { chatConv = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); }
 function chatAdd(role, html, small) {
   const d = document.createElement('div');
@@ -1421,20 +1554,32 @@ function chatAdd(role, html, small) {
   $('chat-log').appendChild(d); $('chat-log').scrollTop = 1e9;
   return d;
 }
+/* no model open: the assistant can still make one (made-to-measure parts, Blender) */
+function chatFree() {
+  $('chat-sec').hidden = false; $('chat-sug').hidden = true;
+  $('chat-sec').classList.remove('folded'); $('chat-fold').textContent = '▾';   // nothing else to see: open
+  if (chatSel !== '') { chatHist = []; $('chat-log').innerHTML = ''; chatConvNew(); }
+  chatSel = '';
+  $('chat-in').placeholder = 'Décris la pièce à fabriquer : « une boîte de 100 × 60 mm avec couvercle »…';
+  $('chat-note').dataset.txt ??= $('chat-note').textContent;
+  $('chat-note').textContent = 'Aucun modèle choisi : décris une pièce à fabriquer (« un vase de 10 cm », « un crochet mural ») ou touche 📷 pour joindre la photo d\'un objet plat posé sur une feuille, puis donne sa taille réelle.';
+}
 async function chatSend() {
   const v = $('chat-in').value.trim();
-  if (!v || !sel || chatBusy) return;
+  if (!v || chatBusy) return;
+  const model = sel && sel.ext !== 'gcode' ? sel : null;
   chatBusy = true; $('chat-go').disabled = true; $('chat-in').value = '';
   $('chat-sug').hidden = true;   // one real turn: the ready-made ideas step aside
-  chatAdd('user', esc(v) + (cible.pt ? ` <small>— zone (${cible.pt.join(', ')})</small>` : ''));
+  const photo = chatPhoto; chatPhoto = null; chatPhotoShow();
+  chatAdd('user', esc(v) + (photo ? `<br><img class="chat-img" src="/lab/api/croquis/${encodeURIComponent(photo)}" alt="photo jointe">` : '') + (cible.pt ? ` <small>— zone (${cible.pt.join(', ')})</small>` : ''));
   const wait = chatAdd('assistant', '<i style="color:var(--dim)">…</i>');
   const step = chatAdd('activity', '');
   const done = [];
   try {
-    const rsp = await fetch('/lab/api' + `/models/${encodeURIComponent(sel.name)}/assistant/stream`, {
+    const rsp = await fetch('/lab/api' + (model ? `/models/${encodeURIComponent(model.name)}/assistant/stream` : '/assistant/stream'), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: v, history: chatHist, conversation: chatConv,
-                             zone: cible.pt ? { point: cible.pt, rayon: +$('chat-zone-r').value || 10 } : undefined })
+      body: JSON.stringify({ message: v, history: chatHist, conversation: chatConv, photo: photo || undefined,
+                             zone: model && cible.pt ? { point: cible.pt, rayon: +$('chat-zone-r').value || 10 } : undefined })
     });
     if (!rsp.ok || !rsp.body) {
       let msg = `code ${rsp.status}`;
@@ -1458,10 +1603,12 @@ async function chatSend() {
         } else if (ev.type === 'cli') {
           step.innerHTML = `via l'agent CLI : <code>${esc(ev.cible)}</code>`;
         } else if (ev.type === 'recharge') {          // the agent exported its own work (Blender…)
-          step.innerHTML = `l'agent a exporté la pièce : <code>${esc(ev.fichier)}</code>`;
+          step.innerHTML = `l'agent a exporté la pièce : <code>${esc(ev.fichier)}</code>`; chatSel = ev.fichier;
           await loadFiles();
           const f = files.find(x => x.name === ev.fichier);
           if (f && f.ext !== 'gcode') await select(f);
+        } else if (ev.type === 'image') {           // the outline the workshop found, drawn on the photo
+          chatAdd('activity', `contour trouvé (rouge, trous en bleu) :<br><img class="chat-img" src="/lab/api/croquis/${encodeURIComponent(ev.nom)}" alt="contour trouvé">`);
         } else if (ev.type === 'etape') {
           step.innerHTML = esc(ev.texte) + '…';
         } else if (ev.type === 'erreur') {
@@ -1477,7 +1624,8 @@ async function chatSend() {
     wait.innerHTML = esc(r.reply || '…').replace(/\n/g, '<br>') + (r.outils?.length ? `<small>${r.outils.join(' · ')}</small>` : '');
     chatHist.push({ role: 'user', content: v }, { role: 'assistant', content: r.reply || '' });
     chatHist = chatHist.slice(-10);
-    if (r.file && (r.file !== sel.name || r.maj)) {            // a new model, or the same one changed under the page
+    if (r.file && (!model || r.file !== model.name || r.maj)) {            // a new model, or the same one changed under the page
+      chatSel = r.file;   // the conversation goes on with the file the assistant made
       await loadFiles();
       const f = files.find(x => x.name === r.file);
       if (f && !/\.gcode$/i.test(f.name)) select(f);
@@ -1485,10 +1633,16 @@ async function chatSend() {
     }
   } catch (e) {
     step.remove();
-    wait.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`;
+    const cut = e instanceof TypeError || /network|fetch|load failed/i.test(e.message);   // the connection, not the brain
+    wait.innerHTML = cut
+      ? `<span style="color:var(--bad)">Connexion coupée pendant le travail.</span><small>L'assistant a peut-être continué sur le serveur : la bibliothèque est rechargée, regarde les nouveaux fichiers.</small>`
+      : `<span style="color:var(--bad)">${esc(e.message)}</span>`;
+    if (cut) loadFiles().catch(() => {});
   }
   chatBusy = false; $('chat-go').disabled = false;
 }
+$('chat-in').dataset.ph = $('chat-in').placeholder;
+if (!sel) chatFree();
 $('chat-go').onclick = chatSend;
 $('chat-in').onkeydown = e => { if (e.key === 'Enter') chatSend(); };
 /* folded by default on a phone, so the piece stays visible */
@@ -1532,7 +1686,7 @@ async function workflowShow() {
     wf.appendChild(b);
   }
 }
-if (matchMedia('(max-width: 600px)').matches) { $('chat-sec').classList.add('folded'); $('chat-fold').textContent = '▴'; }
+if (sel && matchMedia('(max-width: 600px)').matches) { $('chat-sec').classList.add('folded'); $('chat-fold').textContent = '▴'; }
 
 /* plate, orientation, copies, advanced settings */
 let rotation = [0, 0, 0];
@@ -1618,10 +1772,11 @@ function renderAdvanced() {
     + a.temps.map(t => `<div class="field"><label for="adv-${t.name}">${esc(t.label)} (°C)</label><input id="adv-${t.name}" data-adv="${t.name}" type="number" min="${t.min}" max="${t.max}" placeholder="profil du filament (PLA : ${t.default_pla})"></div>`).join('')
     + '</div>';
   document.querySelectorAll('[data-adv]').forEach(el => el.oninput = el.onchange = advCount);
+  const o = $('adv-ordre'); if (o) o.addEventListener('change', () => sizeNote());
 }
 function advValues() { const o = {}; document.querySelectorAll('[data-adv]').forEach(el => { if (el.value !== '') o[el.dataset.adv] = el.tagName === 'SELECT' ? el.value : +el.value; }); return o; }
 function advCount() { const n = Object.keys(advValues()).length; $('adv-n').textContent = n ? `· ${n} modifié${n > 1 ? 's' : ''}` : ''; }
-$('adv-reset').onclick = () => { document.querySelectorAll('[data-adv]').forEach(el => el.value = ''); advCount(); };
+$('adv-reset').onclick = () => { document.querySelectorAll('[data-adv]').forEach(el => el.value = ''); advCount(); ordreNote(); };
 
 /* slicing */
 let infillTouched = false, printUsage = 'decoratif';
@@ -1666,7 +1821,7 @@ function prepBody() {
   const top = Math.max(...Object.values(mapping));
   return {
       mapping, filaments: Array.from({ length: top }, (_, i) => spools[i + 1] || 'PLA'), quality: $('quality').value,
-      infill: infillTouched ? +$('infill').value : null, supports: $('supports').value, plate_only: $('plate-only').checked, height_mm: +$('height').value || null, mode: printMode, split: $('split').checked, plate: $('plate').value || undefined, advanced: advValues(),
+      infill: infillTouched ? +$('infill').value : null, supports: $('supports').value, plate_only: $('plate-only').checked, height_mm: +$('height').value || null, mode: printMode, split: $('split').checked, by_colour: $('by-colour').checked && !$('bycol-box').hidden, plate: $('plate').value || undefined, advanced: advValues(),
       usage: printUsage, rotate: xform(), copies: Math.max(1, +$('copies').value || 1), orient: $('orient').checked,
       slot_colours: Object.keys(trays).length ? Object.fromEntries(Object.entries(trays).map(([k, t]) => [k, t.hex])) : null,
       palette: analysis?.palette || null,
@@ -1734,11 +1889,14 @@ function renderPieces(r) {
     <button class="btn ghost" data-send="upload" data-file="${esc(p.gcode[0])}" title="Envoyer à l'imprimante" ${ctx.control ? '' : 'disabled'}><svg class="i"><use href="#i-send"/></svg></button>
     <a class="btn ghost" href="/lab/api/models/${encodeURIComponent(p.gcode[0])}" download title="Télécharger"><svg class="i"><use href="#i-download"/></svg></a></div></div>`;
   const time = r.pieces.reduce((a, p) => a + durSec(p.time), 0) + (r.pins ? durSec(r.pins.time) : 0);
-  $('result').innerHTML = `<div class="result"><div class="stats"><div class="stat"><div class="v">${r.pieces.length}</div><div class="k">pièces</div></div>
+  $('result').innerHTML = `<div class="result"><div class="stats"><div class="stat"><div class="v">${r.pieces.length}</div><div class="k">${r.by_colour ? 'plateaux' : 'pièces'}</div></div>
     <div class="stat"><div class="v">${dur(time)}</div><div class="k">au total</div></div><div class="stat"><div class="v">${r.usage ? fmtG(r.usage.g) : r.total_m + ' m'}</div><div class="k">${r.usage ? 'filament · ' + euro(r.usage.eur) : 'filament'}</div></div></div>
     ${stockLines(r.usage)}
-    <p class="note">Coupes : ${r.planes.map(p => `${p.axis} = ${p.mm} mm`).join(', ')}. Imprime les pièces une par une, puis assemble-les avec les chevilles et un peu de colle.</p>
-    ${r.pieces.map((p, i) => row(`Pièce ${i + 1}`, p, `${sizeTxt(p.size_mm)} · `)).join('')}
+    ${r.by_colour ? '<p class="note">Un plateau par couleur, une seule bobine chacun : charge la couleur indiquée, imprime, puis passe au suivant. Colle les pièces à la fin.</p>'
+      : `<p class="note">Coupes : ${r.planes.map(planTxt).join(', ')}. Imprime les pièces une par une, puis assemble-les avec les chevilles et un peu de colle.</p>`}
+    ${r.pieces.map((p, i) => r.by_colour
+      ? row(`<span class="sw" style="background:${esc(p.colour)};display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px"></span>Bobine ${p.slot}${trays[p.slot]?.name ? ' · ' + esc(trays[p.slot].name) : ' · à charger : ' + colourName(p.colour).toLowerCase()}${p.name.match(/_\d+$/) ? ' · plateau ' + p.name.match(/_(\d+)$/)[1] : ''}`, p, `${p.count} pièce${p.count > 1 ? 's' : ''} · ${p.size_mm ? sizeTxt(p.size_mm) + ' · ' : ''}`)
+      : row(`Pièce ${i + 1}`, p, `${sizeTxt(p.size_mm)} · `)).join('')}
     ${r.pins ? row(r.pins.small_pieces ? `Petites pièces (${r.pins.small_pieces}) + ${r.pins.count} chevilles` : `${r.pins.count} chevilles`, r.pins, r.pins.count ? `Ø ${r.pins.diameter_mm} × ${r.pins.length_mm} mm · ` : '') : ''}
     ${r.warnings.map(w => `<div class="warnline">⚠ ${esc(w)}</div>`).join('')}
     ${ctx.control ? '' : '<p class="note" style="margin:8px 0 0">Lecture seule : relance avec <code>cc2 --control dash</code> pour envoyer.</p>'}</div>`;
@@ -1775,12 +1933,22 @@ async function launchFile(name, { upload, button, onStarted }) {
   // sliced with a loaded spool's colour: that spool's own word (« Or »), else one from the hue
   const cname = hex => (plan.trays.find(t => t.colour?.toLowerCase() === hex?.toLowerCase())?.name || '')
     .replace(/^(PLA|PETG|ABS|ASA|TPU|PC|PA)\+?\s*((Silk|Matte|Mat|Basic|HS|Pro)\s+)*/i, '').trim() || colourName(hex);
+  /* a colour no spool has: say what to load, and where (a free place, else a spool this file does not use) */
+  const toLoad = (t, i) => {
+    const what = `${t.type || 'filament'} ${colourName(t.colour).toLowerCase()}`;
+    const free = [0, 1, 2, 3].find(p => !plan.trays.some(tr => tr.pos === p));
+    if (free != null) return `Aucune bobine chargée n'a cette couleur : charge du ${what} dans l'emplacement ${free + 1} du CANVAS (libre), puis rouvre cette fenêtre.`;
+    const used = new Set(plan.slot_map.filter((_, j) => j !== i).map(m => m.tray_id));
+    const spare = plan.trays.find(tr => !used.has(tr.tray_id));
+    if (spare) return `Aucune bobine chargée n'a cette couleur : remplace la bobine ${spare.pos + 1} (${spare.name || spare.type}, inutile pour ce fichier) par du ${what}, puis rouvre cette fenêtre. Sinon la plus proche est proposée.`;
+    return `Aucune bobine chargée n'a cette couleur : la plus proche est proposée. Pour la vraie couleur, charge du ${what}.`;
+  };
   $('ln-map').innerHTML = !plan.tools.length ? '<p class="note">Fichier présent seulement sur l\'imprimante : elle utilisera son ordre de bobines habituel.</p>'
     : !plan.trays.length ? '<p class="note" style="color:var(--warn)">CANVAS illisible : l\'imprimante utilisera son ordre habituel.</p>'
     : plan.tools.map((t, i) => { const s0 = plan.slot_map[i]; return `<div class="ln-row"><span class="ln-sw" style="background:${t.colour}"></span>
         <span class="ln-l">${esc(cname(t.colour))}<small>${esc(t.type)}${t.m != null ? ' · ' + t.m + ' m' : ''}</small></span><span class="ln-arrow">→</span>
         <span class="ln-sw" data-sw="${i}" style="background:${sw(s0?.tray_id)}"></span><select data-map="${i}">${trayOpt(s0?.tray_id)}</select></div>
-        ${s0?.far ? `<p class="note ln-far" data-far="${i}">⚠ Aucune bobine chargée n'a cette couleur : la plus proche est proposée.</p>` : ''}`; }).join('');
+        ${s0?.far ? `<p class="note ln-far" data-far="${i}">⚠ ${esc(toLoad(t, i))}</p>` : ''}`; }).join('');
   const checkTypes = () => {
     const bad = plan.tools.map((t, i) => { const el = $('ln-map').querySelector(`[data-map="${i}"]`), tr = el && plan.trays.find(x => x.tray_id === +el.value);
       return tr && tr.type && t.type && tr.type.toUpperCase() !== t.type.toUpperCase() ? `${cname(t.colour)} tranchée en ${t.type}, mais la bobine ${tr.pos + 1} est du ${tr.type} : la CC2 peut refuser, et l'impression serait ratée. Re-tranche avec la bonne matière ou change de bobine.` : null; }).filter(Boolean);

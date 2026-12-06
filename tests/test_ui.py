@@ -204,6 +204,8 @@ def test_printer_tab_forms_reach_the_server(page, site):
     tray = next(t for t in api(site, "/lab/api/bobines")["trays"] if t["tray"] == 1)
     assert tray["restant_g"] == 333
     assert tray["prix_kg"] == 27
+    for card in ("Surveillance par caméra", "Machine", "Entretien"):  # settings cards start folded
+        page.click(f"#pv .card-h h3:text-is('{card}')")
     page.click("#sv-tl")  # timelapse off
     page.wait_for_timeout(800)
     assert api(site, "/lab/api/surveillance")["timelapse"] is False
@@ -224,6 +226,7 @@ def test_printer_tab_forms_reach_the_server(page, site):
 
 def test_firmware_limits_are_listed_on_the_printer_tab(page, site):
     page.click("#t-ui")
+    page.click("#pv .card-h h3:text-is('Machine')")  # the settings cards start folded
     page.wait_for_selector("#fw-blocked li", timeout=20000)
     assert "homing" in page.inner_text("#fw-blocked")
     assert page.errors == []
@@ -589,7 +592,8 @@ def test_supports_and_seam_brush_on_any_model(page, site):
     assert page.locator("#pb-sw button").count() == 4  # support, never, seam, eraser
     page.fill("#pb-size", "20")
     box = page.locator("#stage canvas").bounding_box()
-    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    # the cube sits a little above the middle of a tall, narrow view (sidebar layout)
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.42
     page.mouse.move(cx, cy)
     page.mouse.down()
     page.mouse.up()
@@ -875,4 +879,183 @@ def test_all_tabs_premium_design(page, site):
     )  # bibliothèque
     page.click("#t-gal")
     page.wait_for_selector("#gal:not([hidden])")
+    assert page.errors == []
+
+
+def test_large_format_needs_the_preview_before_slicing(page, site):
+    """Grand format: the slice button stays locked until the plan was seen, and a plan with a blocking alert keeps it locked."""
+    body = trimesh.creation.box((80, 80, 180))
+    body.apply_translation((0, 0, 90))
+    neck = trimesh.creation.cylinder(radius=10, height=30, sections=48)
+    neck.apply_translation((0, 0, 195))
+    head = trimesh.creation.box((70, 70, 90))
+    head.apply_translation((0, 0, 255))
+    trimesh.boolean.union([body, neck, head], engine="manifold").export(site["lib"] / "figure.stl")
+    page.reload()
+    page.wait_for_selector("#files .file[data-n='figure.stl']")
+    page.click("#files .file[data-n='figure.stl']")
+    page.click("#gf summary")
+    assert page.is_disabled("#gf-slice")
+    page.click("#gf-preview")  # no height yet
+    page.wait_for_selector("#gf-out:has-text('indique la hauteur finale')")
+    page.fill("#gf-height", "300")
+    page.click("#gf-preview")
+    page.wait_for_selector("#gf-out:has-text('2 pièces')", timeout=60000)
+    assert page.is_enabled("#gf-slice")
+    page.fill("#gf-height", "310")  # the plan seen is no longer this one
+    assert page.is_disabled("#gf-slice")
+    page.fill("#gf-zones", "0-300")  # no place left to cut
+    page.click("#gf-preview")
+    page.wait_for_selector("#gf-out:has-text('zone interdite')", timeout=60000)
+    assert page.is_disabled("#gf-slice")
+    page.fill("#gf-zones", "n'importe quoi")
+    page.click("#gf-preview")
+    page.wait_for_selector("#gf-out:has-text('zone illisible')")
+    assert page.errors == []
+
+
+def test_the_assistant_is_there_with_no_model_selected(page):
+    """Nothing selected: the assistant offers to make a part; picking a model gives the usual assistant back."""
+    page.wait_for_selector("#chat-sec:not([hidden])")
+    assert "Décris la pièce à fabriquer" in page.get_attribute("#chat-in", "placeholder")
+    assert page.is_hidden("#chat-sug")
+    page.click("#files .file[data-n='cube.stl']")
+    page.wait_for_function(
+        "() => !document.getElementById('chat-in').placeholder.startsWith('Décris la pièce')"
+    )
+    assert page.errors == []
+
+
+def test_a_photo_can_be_joined_to_the_assistant(page, tmp_path):
+    """📷 uploads the photo at once and shows it above the message; ✕ takes it back."""
+    from PIL import Image
+
+    p = tmp_path / "objet.jpg"
+    Image.new("RGB", (400, 300), (230, 230, 230)).save(p)
+    page.wait_for_selector("#chat-sec:not([hidden])")
+    page.set_input_files("#chat-photo-in", str(p))
+    page.wait_for_selector("#chat-att:not([hidden]) img")
+    assert "Photo jointe" in page.inner_text("#chat-att")
+    assert "plus grand côté" in page.input_value("#chat-in")
+    page.click("#chat-att-x")
+    page.wait_for_selector("#chat-att[hidden]", state="attached")
+    assert page.errors == []
+
+
+def test_phone_reaches_the_assistant_with_no_model(browser, site):
+    """On a phone the assistant sits in the « Aperçu » column: reachable with nothing selected."""
+    ctx = browser.new_context(
+        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+    )
+    pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(site["base"] + "/lab/")
+    pg.wait_for_selector("#dash:not([hidden])")  # a phone opens on the dashboard
+    pg.click("#t-lab")
+    pg.wait_for_selector("#files .file")
+    assert pg.is_enabled("#mnav [data-m='view']") and pg.is_disabled("#mnav [data-m='prep']")
+    pg.click("#ia-open")
+    pg.wait_for_selector("#chat-in:visible")
+    assert pg.is_visible("#chat-photo") and "Aucun modèle choisi" in pg.inner_text("#chat-note")
+    assert "folded" not in (pg.get_attribute("#chat-sec", "class") or "")
+    assert errors == []
+    ctx.close()
+
+
+def test_each_colour_on_its_own_plate(page, site):
+    page.click("#files .file[data-n='deux.glb']")
+    page.wait_for_selector("#bycol-box:not([hidden])", timeout=30000)  # two colours: the choice shows
+    page.check("#by-colour")
+    assert page.is_visible("#bycol-note")
+    page.click("#go")
+    page.wait_for_selector("#result .result .stats", timeout=180000)
+    assert "plateaux" in page.inner_text("#result .stats")
+    assert page.locator("#result [data-send='upload']").count() == 2  # one G-code per colour
+    assert page.errors == []
+
+
+def test_a_rounded_foot_is_shaved_flat_on_a_copy(page, site):
+    trimesh.creation.capsule(height=40, radius=10).export(Path(site["lib"]) / "pointe.stl")
+    page.reload()
+    page.click("#files .file[data-n='pointe.stl']")
+    page.wait_for_selector("#advice button:has-text('Aplatir le pied')", timeout=30000)
+    page.click("#advice button:has-text('Aplatir le pied')")
+    page.wait_for_selector("#toasts :text('mm² posés à plat')", timeout=60000)
+    page.wait_for_selector("#p-name:has-text('pointe (pied plat).stl')")
+    page.wait_for_function(  # the copy's own advice: standing on its new foot
+        "(() => { const t = document.querySelector('#advice').innerText;"
+        " return t.includes('Conseiller :') && !t.includes('Peu de contact'); })()",
+        timeout=30000,
+    )
+    assert (Path(site["lib"]) / "pointe.stl").exists()
+    assert page.errors == []
+
+
+def test_the_same_file_imported_again_is_not_copied(page, site, tmp_path):
+    lib = Path(site["lib"])
+    again = tmp_path / "cube copie.stl"
+    again.write_bytes((lib / "cube.stl").read_bytes())  # same bytes, another name
+    before = sorted(p.name for p in lib.iterdir())
+    page.set_input_files("#up", str(again))
+    page.wait_for_selector("#toasts :text('Déjà dans la bibliothèque : cube.stl')", timeout=30000)
+    page.wait_for_selector("#p-name:has-text('cube.stl')")
+    assert sorted(p.name for p in lib.iterdir()) == before
+    other = tmp_path / "cube.stl"  # same name, other bytes: kept beside it
+    trimesh.creation.box((10, 10, 10)).export(other)
+    page.set_input_files("#up", str(other))
+    page.wait_for_selector("#toasts :text('Ajouté sous le nom cube (2).stl')", timeout=30000)
+    assert page.errors == []
+
+
+def test_a_colour_no_spool_has_says_what_to_load(page, site):
+    # a G-code from elsewhere: white (a spool has it) and blue (none has): the simulator's 4 places are full
+    (Path(site["lib"]) / "bleu.gcode").write_text(
+        "; HEADER_BLOCK_START\n; filament_colour = #E9E9E7;#1E3FD0\n; filament_type = PLA;PLA\n"
+        "; HEADER_BLOCK_END\nG28\nG1 X10 Y10 Z0.2\n; filament used [mm] = 1000,500\n"
+    )
+    page.reload()
+    page.click("#files .file[data-n='bleu.gcode']")
+    page.click("#r-body [data-send='start']")
+    page.wait_for_selector("#launch[open] .ln-far", timeout=15000)
+    far = page.inner_text("#launch .ln-far")
+    assert "PLA bleu" in far and "remplace la bobine" in far, far
+    page.click("#launch [data-close]")
+    assert page.errors == []
+
+
+def test_one_piece_at_a_time_says_its_limits_before_slicing(page, site):
+    page.click("#files .file[data-n='cube.stl']")
+    page.wait_for_selector("#p-name:has-text('cube.stl')")
+    beginner = page.eval_on_selector("body", "b => b.classList.contains('mode-debutant')")
+    if beginner:  # the order of printing is an advanced setting
+        page.click("#mode")
+        page.wait_for_function("!document.body.classList.contains('mode-debutant')")
+    if page.is_visible("#m-more") and page.inner_text("#m-more") == "Plus d'options":
+        page.click("#m-more")
+    page.evaluate("document.getElementById('adv').open = true")
+    page.select_option("#adv-ordre", "suite")
+    note = page.inner_text("#ordre-note")
+    assert "36 mm de haut" in note and "65 mm" in note and "trop haut" not in note  # a 20 mm cube fits
+    page.fill("#height", "60")
+    page.dispatch_event("#height", "input")
+    page.wait_for_selector("#ordre-note :text('trop haut pour ce mode')")
+    page.select_option("#adv-ordre", "")
+    assert page.is_hidden("#ordre-note")
+    if beginner:
+        page.click("#mode")
+    assert page.errors == []
+
+
+def test_preparing_names_the_spool_colour_to_load(page, site):
+    m = trimesh.creation.box((20, 20, 20))  # red and blue: the simulator has a red spool, no blue one
+    m.unmerge_vertices()
+    m.visual = trimesh.visual.ColorVisuals(
+        m, face_colors=[[210, 38, 48, 255]] * 6 + [[30, 63, 208, 255]] * 6
+    )
+    m.export(Path(site["lib"]) / "rouge bleu.glb")
+    page.reload()
+    page.click("#files .file[data-n='rouge bleu.glb']")
+    page.wait_for_selector("#c-match .warnline:has-text('charge du bleu')", timeout=30000)
+    assert "rouge" not in page.inner_text("#c-match .warnline")  # the red spool is there
     assert page.errors == []
