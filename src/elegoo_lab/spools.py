@@ -208,6 +208,10 @@ def _du(name: str) -> str:
     return ("de l'" if name[0] in "aeiouy" else "du ") + name
 
 
+def _le(name: str) -> str:
+    return ("l'" if name[0] in "aeiouy" else "le ") + name
+
+
 def to_load(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) -> list[str]:
     """The colours to load for a faithful print: those of the model (2 % or more) no spool comes near,
     by name, biggest share first."""
@@ -221,7 +225,49 @@ def to_load(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) ->
         name = colour_name(c["hex"])
         if d > FAR_DE and c["share"] >= 2 and name not in out:
             out.append(name)
+    # near a spool, but another colour of the model already takes it
+    for m in merged(model_colours, trays):
+        name = colour_name(m["colour"]["hex"])
+        if name not in out:
+            out.append(name)
     return out
+
+
+def merged(
+    model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Model colours (2 % or more) that would vanish if the model were repainted with the spools: their
+    closest spool is also the closest of another model colour that sits nearer to it, and the two
+    colours look clearly different (ΔE > FAR_DE). Each entry: the colour, the one keeping the spool, the spool."""
+    big = [c for c in model_colours if c["share"] >= 2]
+    if not trays or len(big) < 2:
+        return []
+    lab = colors._to_lab(np.array([colors._rgb(c["hex"]) for c in big]))
+    tl = colors._to_lab(np.array([colors._rgb(t["color"]) for t in trays]))
+    de = np.linalg.norm(lab[:, None] - tl[None], axis=2)
+    near = de.argmin(axis=1)
+    out = []
+    for i, c in enumerate(big):
+        rivals = [
+            j
+            for j in range(len(big))
+            if j != i and near[j] == near[i] and de[j, near[j]] < de[i, near[i]]
+        ]
+        rivals = [j for j in rivals if np.linalg.norm(lab[i] - lab[j]) > FAR_DE]
+        if rivals:
+            out.append({"colour": c, "keeps": big[rivals[0]], "tray": trays[int(near[i])]})
+    return out
+
+
+def merged_warnings(lost: list[dict[str, Any]]) -> list[str]:
+    """Plain-French warnings for merged(): the colours are kept apart, the user picks the spools."""
+    return [
+        f"{_le(colour_name(m['colour']['hex'])).capitalize()} du modèle ({m['colour']['share']:.0f} %) irait sur la "
+        f"même bobine que {_le(colour_name(m['keeps']['hex']))} ({m['tray'].get('filament_name') or m['tray']['color']}, bobine {m['tray']['pos'] + 1}) "
+        f"et disparaîtrait : les couleurs du modèle sont gardées séparées. Choisis la bobine de chaque couleur, "
+        f"ou charge {_du(colour_name(m['colour']['hex']))}."
+        for m in lost
+    ]
 
 
 def far_colours(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) -> list[str]:

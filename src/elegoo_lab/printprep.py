@@ -57,6 +57,8 @@ MODES: dict[str, dict[str, Any]] = {
     # no tower and no flush at all: the colour change is only the CANVAS switch (see slicer.without_purge)
     "sans_purge": {"smart_flush": True, "overrides": {"enable_prime_tower": "0"}, "no_purge": True},
 }
+# colour changes up to which a print goes without the wiping tower (bands, not mixed layers)
+FEW_CHANGES = 5
 DEFAULT_MODE = (
     "equilibre"  # quality first: the nozzle wipes on the tower before returning to the part;
 )
@@ -467,57 +469,60 @@ def prepare_and_slice(
             **({"support_on_build_plate_only": "1"} if plate_only else {}),
         }
         warnings.append("Supports ajoutés seulement là où tu les as peints.")
-    try:
-        res = slicer.slice_model(
-            target,
-            out_dir,
-            quality=quality,
-            filament=fil,
-            infill=infill,
-            supports=sup_on,
-            colours=slot_hex,
-            no_purge=bool(MODES[mode].get("no_purge")) and n > 1,
-            overrides={
-                **(MODES[mode]["overrides"] if n > 1 else {}),
+
+    def _slice(tower: bool = True) -> slicer.Result:
+        nonlocal sup_on, layers
+        mode_ov = MODES[mode]["overrides"] if n > 1 else {}
+        if not tower:
+            mode_ov = {**mode_ov, "enable_prime_tower": "0"}
+        kw: dict[str, Any] = {
+            "quality": quality,
+            "filament": fil,
+            "infill": infill,
+            "colours": slot_hex,
+            "no_purge": bool(MODES[mode].get("no_purge")) and n > 1,
+            "overrides": {
+                **mode_ov,
                 **sup_ov,
                 # several parts: the CC2 can drop one that fails and finish the others
                 # (its firmware reads EXCLUDE_OBJECT_DEFINE like Klipper); one part: profile as is
                 **({"exclude_object": "1"} if copies > 1 else {}),
                 **adv_proc,
             },
-            filament_overrides={**(MODES[mode].get("filament", {}) if n > 1 else {}), **adv_fil},
-            cli_args=cli,
-        )
-    except (
-        slicer.SupportNeededError
-    ):  # OrcaSlicer found parts that would hang in the air: tree supports, said in the result
-        warnings.append(
-            "Supports en arbre ajoutés : OrcaSlicer a trouvé des parties qui flotteraient sans support."
-        )
-        if layers:
-            couches.remove(target)
+            "filament_overrides": {**(MODES[mode].get("filament", {}) if n > 1 else {}), **adv_fil},
+            "cli_args": cli,
+        }
+        try:
+            return slicer.slice_model(target, out_dir, supports=sup_on, **kw)
+        except (
+            slicer.SupportNeededError
+        ):  # OrcaSlicer found parts that would hang in the air: tree supports, said in the result
             warnings.append(
-                "Hauteur de couche variable retirée : elle ne marche pas avec les supports en arbre."
+                "Supports en arbre ajoutés : OrcaSlicer a trouvé des parties qui flotteraient sans support."
             )
-        res = slicer.slice_model(
-            target,
-            out_dir,
-            quality=quality,
-            filament=fil,
-            infill=infill,
-            supports=True,
-            colours=slot_hex,
-            no_purge=bool(MODES[mode].get("no_purge")) and n > 1,
-            overrides={
-                **(MODES[mode]["overrides"] if n > 1 else {}),
-                **sup_ov,
-                # several parts: the CC2 can drop one that fails and finish the others
-                # (its firmware reads EXCLUDE_OBJECT_DEFINE like Klipper); one part: profile as is
-                **({"exclude_object": "1"} if copies > 1 else {}),
-                **adv_proc,
-            },
-            filament_overrides={**(MODES[mode].get("filament", {}) if n > 1 else {}), **adv_fil},
-            cli_args=cli,
+            if layers:
+                couches.remove(target)
+                layers = ""
+                warnings.append(
+                    "Hauteur de couche variable retirée : elle ne marche pas avec les supports en arbre."
+                )
+            sup_on = True
+            return slicer.slice_model(target, out_dir, supports=True, **kw)
+
+    res = _slice()
+    tower_on = (
+        n > 1
+        and MODES[mode]["overrides"].get("enable_prime_tower", "1") != "0"
+        and ordre != "suite"
+    )
+    if tower_on and 0 < res.colour_changes <= FEW_CHANGES:
+        # a few colour bands (an ice in 3 bands): a tower climbing to the last change for a handful of wipes
+        # costs more than it saves, and the CC2 already purges in its chute
+        res = _slice(tower=False)
+        warnings.append(
+            f"Seulement {res.colour_changes} changement(s) de couleur : pas de tour d'essuyage (elle montait "
+            "jusqu'au dernier changement pour quelques essuyages). La CC2 purge dans sa goulotte ; au pire une "
+            "trace de l'ancienne couleur au début d'une bande."
         )
     if screen_thumbnail:
         _thumb_model(src, slots, rot, slot_hex, res.gcode, warnings, palette)

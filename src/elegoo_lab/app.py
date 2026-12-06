@@ -820,7 +820,14 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 palette = tuple(
                     next((t["color"] for t in trays if t["pos"] == k), None) for k in range(4)
                 )
-                p = await asyncio.to_thread(colors.analyze, src, palette)
+                lost = spools.merged(a["colours"], trays)
+                if lost:  # repainting would fuse two distinct colours on one spool: keep the model's own
+                    res["warnings"] = spools.merged_warnings(lost) + res["warnings"]
+                p = (
+                    {"palette": None}
+                    if lost
+                    else await asyncio.to_thread(colors.analyze, src, palette)
+                )
                 if p["palette"]:
                     far = spools.far_colours(a["colours"], trays)
                     res = spools.match(
