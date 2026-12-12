@@ -463,6 +463,9 @@ class Watcher:
 
     def observe(self, ps: int, progress: int, filename: str, cc2: dict[str, Any]) -> None:
         """Feed one status reading; emits the events that the change from the previous one implies."""
+        from . import launch
+
+        filename = launch.library_name(filename)  # an ASCII name on the printer: the library's own file
         prev, self.prev = self.prev, ps
         if prev is None:  # first reading: learn, don't alert about the past
             if ps not in IDLE:

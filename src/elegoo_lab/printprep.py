@@ -7,12 +7,27 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import trimesh
 
-from . import colorize, colors, config, couches, cut, library, mesh, settings, slicer, thumbnail
+from . import (
+    colorize,
+    colors,
+    config,
+    couches,
+    cut,
+    library,
+    mesh,
+    orient,
+    settings,
+    slicer,
+    thumbnail,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 SLICEABLE_AS_IS = {".stl", ".obj"}
 
@@ -42,6 +57,8 @@ MODES: dict[str, dict[str, Any]] = {
     # no tower and no flush at all: the colour change is only the CANVAS switch (see slicer.without_purge)
     "sans_purge": {"smart_flush": True, "overrides": {"enable_prime_tower": "0"}, "no_purge": True},
 }
+# colour changes up to which a print goes without the wiping tower (bands, not mixed layers)
+FEW_CHANGES = 5
 DEFAULT_MODE = (
     "equilibre"  # quality first: the nozzle wipes on the tower before returning to the part;
 )
@@ -57,6 +74,23 @@ def bled_purge(src: Path) -> bool:
     return bool(BLED & set(r.get("issues", [])))
 
 
+def plane_json(c: cut.Plane) -> dict[str, Any]:
+    out: dict[str, Any] = {"axis": "XYZ"[c.axis], "mm": round(float(c.pos), 1)}
+    if c.angle:
+        out.update(angle=c.angle, toward="XYZ"[c.lean])
+    return out
+
+
+VIVID = [
+    (66.0, 133, 244),
+    (52, 168, 83),
+    (251, 188, 5),
+    (171, 71, 188),
+    (255, 112, 67),
+    (0, 172, 193),
+    (141, 110, 99),
+    (120, 144, 156),
+]
 SMALL_PIECE_MM = 40.0  # cut pieces up to this size share the dowels' plate
 
 # What the part is for decides where the plastic goes. Measured on the CC2 profile (95 mm figurine,
@@ -205,8 +239,14 @@ def prepare_and_slice(
     scales: dict[int, float] | None = None,
     shift: tuple[float, float] | None = None,
     screen_thumbnail: bool = True,
+    forbidden: Sequence[cut.Zone] = (),
+    auto_pose: bool = False,
+    oblique: bool = False,
+    planes: Sequence[cut.Plane] | None = None,
+    by_colour: bool = False,
 ) -> dict[str, Any]:
     """``mapping``: source colour index -> slot (1..4); colours not listed keep the suggested slot.
+    ``by_colour``: one solid piece per colour region, each colour's pieces on a plate of their own (to glue).
     ``palette``: the loaded spools' colours (slot 1 first): the model is repainted with them first.
     ``filaments``: one per slot, padded with PLA. ``advanced``: see settings.CHOICES/NUMBERS/TEMPS.
     ``pauses_mm``: heights of the finished model where the print stops (magnet, nut, colour swap).
@@ -261,6 +301,27 @@ def prepare_and_slice(
     if rot is not None:
         size = np.abs(rot) @ size  # quarter turns swap the dimensions
     final: np.ndarray = size * (height_mm / size[2]) if height_mm else size
+    if by_colour:
+        if copies > 1:
+            raise ValueError("un seul exemplaire à la fois quand chaque couleur est imprimée à part")
+        if n < 2:
+            raise ValueError("une seule couleur sur ce modèle : rien à imprimer couleur par couleur")
+        return _colour_split_and_slice(
+            src,
+            slots,
+            fil,
+            quality=quality,
+            infill=infill,
+            supports=supports,
+            plate_only=plate_only,
+            height_mm=height_mm,
+            out_dir=out_dir,
+            warnings=warnings,
+            slot_colours=slot_colours,
+            adv=(adv_proc, adv_fil),
+            rotate=rotate,
+            palette=palette,
+        )
     if final.max() > mesh.BED_MM - cut.MARGIN_MM:
         if copies > 1:
             raise ValueError(
@@ -301,6 +362,10 @@ def prepare_and_slice(
             rotate=rotate,
             palette=palette,
             smart_flush=flush,
+            forbidden=forbidden,
+            auto_pose=auto_pose,
+            oblique=oblique,
+            planes=planes,
         )
 
     target, slot_hex = src, None
@@ -404,57 +469,60 @@ def prepare_and_slice(
             **({"support_on_build_plate_only": "1"} if plate_only else {}),
         }
         warnings.append("Supports ajoutés seulement là où tu les as peints.")
-    try:
-        res = slicer.slice_model(
-            target,
-            out_dir,
-            quality=quality,
-            filament=fil,
-            infill=infill,
-            supports=sup_on,
-            colours=slot_hex,
-            no_purge=bool(MODES[mode].get("no_purge")) and n > 1,
-            overrides={
-                **(MODES[mode]["overrides"] if n > 1 else {}),
+
+    def _slice(tower: bool = True) -> slicer.Result:
+        nonlocal sup_on, layers
+        mode_ov = MODES[mode]["overrides"] if n > 1 else {}
+        if not tower:
+            mode_ov = {**mode_ov, "enable_prime_tower": "0"}
+        kw: dict[str, Any] = {
+            "quality": quality,
+            "filament": fil,
+            "infill": infill,
+            "colours": slot_hex,
+            "no_purge": bool(MODES[mode].get("no_purge")) and n > 1,
+            "overrides": {
+                **mode_ov,
                 **sup_ov,
                 # several parts: the CC2 can drop one that fails and finish the others
                 # (its firmware reads EXCLUDE_OBJECT_DEFINE like Klipper); one part: profile as is
                 **({"exclude_object": "1"} if copies > 1 else {}),
                 **adv_proc,
             },
-            filament_overrides={**(MODES[mode].get("filament", {}) if n > 1 else {}), **adv_fil},
-            cli_args=cli,
-        )
-    except (
-        slicer.SupportNeededError
-    ):  # OrcaSlicer found parts that would hang in the air: tree supports, said in the result
-        warnings.append(
-            "Supports en arbre ajoutés : OrcaSlicer a trouvé des parties qui flotteraient sans support."
-        )
-        if layers:
-            couches.remove(target)
+            "filament_overrides": {**(MODES[mode].get("filament", {}) if n > 1 else {}), **adv_fil},
+            "cli_args": cli,
+        }
+        try:
+            return slicer.slice_model(target, out_dir, supports=sup_on, **kw)
+        except (
+            slicer.SupportNeededError
+        ):  # OrcaSlicer found parts that would hang in the air: tree supports, said in the result
             warnings.append(
-                "Hauteur de couche variable retirée : elle ne marche pas avec les supports en arbre."
+                "Supports en arbre ajoutés : OrcaSlicer a trouvé des parties qui flotteraient sans support."
             )
-        res = slicer.slice_model(
-            target,
-            out_dir,
-            quality=quality,
-            filament=fil,
-            infill=infill,
-            supports=True,
-            colours=slot_hex,
-            no_purge=bool(MODES[mode].get("no_purge")) and n > 1,
-            overrides={
-                **(MODES[mode]["overrides"] if n > 1 else {}),
-                **sup_ov,
-                # several parts: the CC2 can drop one that fails and finish the others
-                # (its firmware reads EXCLUDE_OBJECT_DEFINE like Klipper); one part: profile as is
-                **({"exclude_object": "1"} if copies > 1 else {}),
-                **adv_proc,
-            },
-            filament_overrides={**(MODES[mode].get("filament", {}) if n > 1 else {}), **adv_fil},
-            cli_args=cli,
+            if layers:
+                couches.remove(target)
+                layers = ""
+                warnings.append(
+                    "Hauteur de couche variable retirée : elle ne marche pas avec les supports en arbre."
+                )
+            sup_on = True
+            return slicer.slice_model(target, out_dir, supports=True, **kw)
+
+    res = _slice()
+    tower_on = (
+        n > 1
+        and MODES[mode]["overrides"].get("enable_prime_tower", "1") != "0"
+        and ordre != "suite"
+    )
+    if tower_on and 0 < res.colour_changes <= FEW_CHANGES:
+        # a few colour bands (an ice in 3 bands): a tower climbing to the last change for a handful of wipes
+        # costs more than it saves, and the CC2 already purges in its chute
+        res = _slice(tower=False)
+        warnings.append(
+            f"Seulement {res.colour_changes} changement(s) de couleur : pas de tour d'essuyage (elle montait "
+            "jusqu'au dernier changement pour quelques essuyages). La CC2 purge dans sa goulotte ; au pire une "
+            "trace de l'ancienne couleur au début d'une bande."
         )
     if screen_thumbnail:
         _thumb_model(src, slots, rot, slot_hex, res.gcode, warnings, palette)
@@ -478,6 +546,13 @@ def prepare_and_slice(
             logging.getLogger(__name__).debug("calibrate_fill failed: %s", e)
     out = res.as_dict()
     out["warnings"] = warnings + out["warnings"]
+    share = supports_share(Path(res.gcode[0])) if res.gcode else 0.0
+    if share >= SUPPORTS_HEAVY:
+        out["warnings"].append(
+            f"Les supports pèsent {share * 100:.0f} % du poids de la pièce : elle est sans doute mal posée. "
+            "Essaie une autre pose (« Comment poser la pièce » ou Orientation automatique) : "
+            "debout, une glace ou une figurine n'en a souvent presque pas besoin."
+        )
     if pauses_mm:
         out["pauses"] = add_pauses(res.gcode[0], pauses_mm)
         if len(out["pauses"]) < len(set(pauses_mm)):
@@ -550,6 +625,10 @@ def _split_and_slice(
     rotate: tuple[float, ...] | None = None,
     palette: colors.Palette | None = None,
     smart_flush: bool | None = None,
+    forbidden: Sequence[cut.Zone] = (),
+    auto_pose: bool = False,
+    oblique: bool = False,
+    planes: Sequence[cut.Plane] | None = None,
 ) -> dict[str, Any]:
     """Cut a too-big model into pieces with dowel holes; one G-code per piece plus one for the dowels."""
     if smart_flush is None:
@@ -558,7 +637,9 @@ def _split_and_slice(
         src, slots, height_mm=height_mm, rotate=rotate, palette=palette
     )
     slot_hex = _real_colours(slot_hex, slot_colours, len(slot_hex))
-    res = cut.cut(v, f, face_slots, name=src.stem)
+    res = cut.cut(
+        v, f, face_slots, name=src.stem, forbidden=forbidden, oblique=oblique, planes=planes
+    )
     n = len(slot_hex)
     layer_level = _layer_mode(advanced, usage)
     sup_on, sup_ov = support_overrides(supports, plate_only)
@@ -569,6 +650,12 @@ def _split_and_slice(
         p
     ) in res.pieces:  # tiny pieces (spike tips…) go on the dowels' plate instead of a print each
         verts, laid = cut.rest_flat(p.vertices, p.faces)
+        if (
+            auto_pose
+        ):  # the best of the six positions (fewest overhangs, firm footing) that fits the plate
+            posed = orient.best_pose(p.vertices, p.faces, mesh.BED_MM - cut.MARGIN_MM)
+            if posed is not None:
+                verts, laid = posed["vertices"], posed["id"] != "debout"
         (small if np.ptp(verts, axis=0).max() <= SMALL_PIECE_MM else big).append((p, verts, laid))
     for p, verts, laid in big:
         target = out_dir / f"{p.name}.3mf"
@@ -667,8 +754,10 @@ def _split_and_slice(
         "mode": mode,
         "pieces": pieces,
         "pins": pins,
-        "planes": [{"axis": "XYZ"[a], "mm": round(float(pos), 1)} for a, pos in res.planes],
+        "planes": [plane_json(c) for c in res.cuts],
         "total_m": round(total, 2),
+        "alerts": res.alerts,
+        "pin_count": res.pin_count,
         "warnings": warnings
         + [
             f"Découpé en {len(pieces) + len(small)} pièces"
@@ -686,20 +775,169 @@ def _split_and_slice(
     }
 
 
+def _colour_plates(
+    items: list[tuple[str, np.ndarray, np.ndarray, None]], hex_: str, stem: Path
+) -> list[tuple[Path, list[str]]]:
+    """Single-colour pieces packed on as few plates as they need (biggest first)."""
+    plates: list[list[tuple[str, np.ndarray, np.ndarray, None]]] = []
+    for it in sorted(items, key=lambda it: -float(np.ptp(it[1][:, :2], axis=0).prod())):
+        for group in plates:  # first plate it still fits on
+            try:
+                colors.write_plate([*group, it], [hex_], stem.with_suffix(".tmp.3mf"))
+            except ValueError:
+                continue
+            group.append(it)
+            break
+        else:
+            plates.append([it])
+    stem.with_suffix(".tmp.3mf").unlink(missing_ok=True)
+    out = []
+    for k, group in enumerate(plates, 1):
+        target = stem.parent / (stem.name + (f"_{k}" if len(plates) > 1 else "") + ".3mf")
+        colors.write_plate(group, [hex_], target)
+        out.append((target, [it[0] for it in group]))
+    return out
+
+
+def _colour_split_and_slice(
+    src: Path,
+    slots: dict[int, int],
+    fil: list[str],
+    *,
+    quality: str,
+    infill: int | None,
+    supports: bool | str,
+    plate_only: bool,
+    height_mm: float | None,
+    out_dir: Path,
+    warnings: list[str],
+    slot_colours: dict[int, str] | None = None,
+    adv: tuple[dict[str, str], dict[str, Any]] = ({}, {}),
+    rotate: tuple[float, ...] | None = None,
+    palette: colors.Palette | None = None,
+) -> dict[str, Any]:
+    """Each colour printed on its own: the volume is shared out between the colours (colorsplit), every
+    piece laid in its best position, and each colour's pieces sliced together on a plate with one spool,
+    so no plate ever changes filament. The pieces are glued afterwards."""
+    from . import colorsplit
+
+    v, f, face_slots, slot_hex = colors.solid(
+        src, slots, height_mm=height_mm, rotate=rotate, palette=palette
+    )
+    slot_hex = _real_colours(slot_hex, slot_colours, len(slot_hex)) or slot_hex
+    res = colorsplit.split(v, f, face_slots, name=src.stem)
+    sup_on, sup_ov = support_overrides(supports, plate_only)
+    max_mm = mesh.BED_MM - cut.MARGIN_MM
+    plates: list[dict[str, Any]] = []
+    failed: list[str] = []
+    for slot in sorted({p.slot for p in res.pieces}):
+        hex_ = slot_hex[slot - 1]
+        items: list[tuple[str, np.ndarray, np.ndarray, None]] = []
+        for k, p in enumerate((p for p in res.pieces if p.slot == slot), 1):
+            posed = orient.best_pose(p.vertices, p.faces, max_mm)
+            if posed is None:
+                raise ValueError(
+                    f"une pièce de la bobine {slot} ne tient pas sur le plateau "
+                    f"({mesh.size_text(np.ptp(p.vertices, axis=0))}) : réduis la hauteur"
+                )
+            items.append((f"couleur{slot}_piece{k}", posed["vertices"], posed["faces"], None))
+        for target, names in _colour_plates(items, hex_, out_dir / f"{src.stem}_couleur{slot}"):
+
+            def _slice(on: bool, ov: dict[str, str], target: Path = target) -> slicer.Result:
+                return slicer.slice_model(
+                    target,
+                    out_dir,
+                    quality=quality,
+                    filament=[fil[slot - 1]],  # noqa: B023 - called right away, in this iteration
+                    infill=infill,
+                    supports=on,
+                    colours=[hex_],  # noqa: B023
+                    overrides={**ov, **adv[0]},
+                    filament_overrides=adv[1],
+                )
+
+            try:
+                try:
+                    r = _slice(sup_on, sup_ov)
+                except slicer.SupportNeededError:  # a wavy seam face down: a few ridges hang
+                    r = _slice(*support_overrides(True, plate_only))
+                    warnings.append(
+                        f"Bobine {slot} : supports en arbre ajoutés, la face de collage n'est pas plane."
+                    )
+            except slicer.SliceError as err:  # one bad plate must not hide the others
+                failed.append(f"bobine {slot} : {str(err)[:160]}")
+                continue
+            group = [it for it in items if it[0] in names]
+            allv = np.vstack([it[1] + [40 * i, 0, 0] for i, it in enumerate(group)])
+            allf = np.vstack(
+                [it[2] + sum(len(x[1]) for x in group[:i]) for i, it in enumerate(group)]
+            )
+            _thumb(allv, allf, np.tile(colors._rgb(hex_), (len(allf), 1)), r.gcode, warnings)
+            plates.append(
+                {
+                    "name": target.stem,
+                    "slot": slot,
+                    "colour": hex_,
+                    "count": len(names),
+                    "size_mm": np.ptp(allv, axis=0).round(1).tolist() if len(group) == 1 else None,
+                    **r.as_dict(),
+                }
+            )
+    if not plates:
+        raise slicer.SliceError("aucune couleur n'a pu être tranchée : " + " ; ".join(failed))
+    warnings += [f"Plateau non tranché — {msg}" for msg in failed]
+    if res.merged:
+        warnings.append(
+            f"{res.merged} petit(s) détail(s) de couleur trop petit(s) pour être imprimé(s) et collé(s) à part : "
+            "ils prennent la couleur voisine. Peins-les à la main après collage si besoin."
+        )
+    total = sum(p["total_m"] for p in plates)
+    return {
+        "split": True,
+        "by_colour": True,
+        "pieces": plates,
+        "pins": None,
+        "planes": [],
+        "total_m": round(total, 2),
+        "alerts": [],
+        "pin_count": 0,
+        "warnings": warnings
+        + [
+            (
+                f"{len(res.pieces)} pièces d'une seule couleur, {len(plates)} plateau(x) : aucun changement "
+                "de couleur pendant l'impression. Charge la bonne bobine avant chaque plateau, puis colle les "
+                "pièces (colle cyanoacrylate ou époxy) en suivant l'aperçu."
+            )
+        ],
+        "gcode": [p["gcode"][0] for p in plates],
+        "colours": [],
+        "slots": [],
+    }
+
+
 def cut_preview(
     src: Path,
     *,
     mapping: dict[int, int] | None = None,
     height_mm: float | None = None,
     palette: colors.Palette | None = None,
+    forbidden: Sequence[cut.Zone] = (),
+    explode: float = 0.3,
+    show_planes: bool = False,
+    distinct: bool = False,
+    oblique: bool = False,
+    planes: Sequence[cut.Plane] | None = None,
 ) -> tuple[dict[str, Any], trimesh.Trimesh]:
-    """Where the model would be cut, plus an exploded, tinted view of the pieces (Y-up for the viewer)."""
+    """Where the model would be cut, plus a tinted view of the pieces, pushed apart by ``explode``
+    (Y-up for the viewer). ``show_planes`` adds a translucent disc-like quad on every cut plane."""
     info = colors.analyze(src, palette)
     slots = {c["index"]: (mapping or {}).get(c["index"], c["slot"]) for c in info["colours"]}
     if not height_mm and mesh.info(src).get("unitless"):
         height_mm = mesh.DEFAULT_AI_HEIGHT_MM
     v, f, face_slots, slot_hex = colors.solid(src, slots, height_mm=height_mm, palette=palette)
-    res = cut.cut(v, f, face_slots, name=src.stem)
+    res = cut.cut(
+        v, f, face_slots, name=src.stem, forbidden=forbidden, oblique=oblique, planes=planes
+    )
     rgb = {i + 1: colors._rgb(h) for i, h in enumerate(slot_hex)}
     tints = [
         np.array(t)
@@ -714,23 +952,70 @@ def cut_preview(
     centre = v.mean(axis=0)
     vs, fs, cs, off = [], [], [], 0
     for i, p in enumerate(res.pieces):
-        shift = (p.vertices.mean(axis=0) - centre) * 0.3  # explode outwards
+        shift = (p.vertices.mean(axis=0) - centre) * explode  # explode outwards
         vs.append(p.vertices + shift)
         fs.append(p.faces + off)
         off += len(p.vertices)
         base = np.array([rgb.get(int(s), np.array([200.0, 200, 200])) for s in p.slots])
-        cs.append(np.clip(base * tints[i % len(tints)], 0, 255))
-    allv = np.vstack(vs)
-    allv = np.c_[allv[:, 0], allv[:, 2], -allv[:, 1]]  # Z-up -> Y-up
+        if distinct:  # one clear colour per piece, to see how the model is divided
+            base = np.tile(VIVID[i % len(VIVID)], (len(p.faces), 1))
+        cs.append(np.clip(base * tints[i % len(tints)] if not distinct else base, 0, 255))
     rgba = np.c_[np.vstack(cs), np.full(off and sum(len(x) for x in fs), 255)].astype(np.uint8)
-    view = trimesh.Trimesh(allv, np.vstack(fs), face_colors=rgba, process=False)
+    allf = np.vstack(fs)
+    allv = np.vstack(vs)
+    if (
+        show_planes and res.planes
+    ):  # one translucent red quad per plane, a little larger than the model
+        lo, hi = v.min(axis=0), v.max(axis=0)
+        for cp in res.cuts:
+            axis, pos = cp.axis, cp.pos
+            a, b = [k for k in range(3) if k != axis]
+            quad = np.zeros((4, 3))
+            if (
+                cp.angle
+            ):  # a slanted plane: a square in its own plane, as large as the model's diagonal
+                n = cp.normal()
+                mid = (lo + hi) / 2
+                mid = mid + (cp.d - n @ mid) * n
+                u = np.cross(n, [1.0, 0, 0] if abs(n[0]) < 0.9 else [0, 1.0, 0])
+                u /= np.linalg.norm(u)
+                w = np.cross(n, u)
+                r = np.linalg.norm(hi - lo) / 2 + 5
+                quad = np.array(
+                    [
+                        mid - r * u - r * w,
+                        mid + r * u - r * w,
+                        mid + r * u + r * w,
+                        mid - r * u + r * w,
+                    ]
+                )
+            else:
+                quad[:, axis] = pos
+                corners = ((lo[a], lo[b]), (hi[a], lo[b]), (hi[a], hi[b]), (lo[a], hi[b]))
+                for i, (ca, cb) in enumerate(corners):
+                    quad[i, a] = ca - 5 if ca == lo[a] else ca + 5
+                    quad[i, b] = cb - 5 if cb == lo[b] else cb + 5
+            allf = np.vstack(
+                [
+                    allf,
+                    [
+                        [len(allv), len(allv) + 1, len(allv) + 2],
+                        [len(allv), len(allv) + 2, len(allv) + 3],
+                    ],
+                ]
+            )
+            allv = np.vstack([allv, quad])
+            rgba = np.vstack([rgba, np.tile([229, 57, 53, 90], (2, 1)).astype(np.uint8)])
+    allv = np.c_[allv[:, 0], allv[:, 2], -allv[:, 1]]  # Z-up -> Y-up
+    view = trimesh.Trimesh(allv, allf, face_colors=rgba, process=False)
     summary = {
-        "planes": [{"axis": "XYZ"[a], "mm": round(float(pos), 1)} for a, pos in res.planes],
+        "planes": [plane_json(c) for c in res.cuts],
         "pieces": [
             {"name": p.name, "size_mm": np.ptp(p.vertices, axis=0).round(1).tolist()}
             for p in res.pieces
         ],
         "pins": res.pin_count,
+        "alerts": res.alerts,
     }
     return summary, view
 
@@ -885,3 +1170,28 @@ def add_pauses(gcode: Path, heights_mm: list[float]) -> list[dict[str, Any]]:
         tmp.write_text("".join(lines))
         tmp.replace(gcode)
     return sorted(placed.values(), key=lambda p: p["z"])
+
+
+SUPPORTS_HEAVY = 0.5  # supports weighing half the part or more: the pose is very likely wrong
+_TYPE_E = re.compile(rb"^G[123] [^\n]*? E(\d*\.?\d+)", re.M)  # extruded length of a move (relative E)
+_NOT_PART = (b"Support", b"Prime tower", b"Wipe tower", b"Skirt", b"Brim", b"Custom")
+
+
+def supports_share(gcode: Path) -> float:
+    """Filament of the supports over filament of the part itself (walls, infill, skins), from the
+    G-code's ;TYPE: sections; 0 when there are no supports or the file cannot be read."""
+    try:
+        raw = gcode.read_bytes()
+    except OSError:
+        return 0.0
+    if b";TYPE:Support" not in raw:
+        return 0.0
+    sup = part = 0.0
+    for sec in raw.split(b";TYPE:")[1:]:
+        name, _, body = sec.partition(b"\n")
+        e = sum(float(x) for x in _TYPE_E.findall(body))
+        if name.startswith(b"Support"):
+            sup += e
+        elif not name.startswith(_NOT_PART):
+            part += e
+    return sup / part if part > 0 else 0.0

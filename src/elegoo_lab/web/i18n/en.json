@@ -1449,7 +1449,40 @@
 "✓ Corrections appliquées (réglages avancés ouverts ci-dessous).": "✓ Fixes applied (advanced settings open below).",
 "✓ Plateau vide (vérifié à la caméra)": "✓ Plate empty (checked by the camera)",
 "✓ Plateau vide mémorisé : il sera vérifié avant chaque impression.": "✓ Empty plate remembered: it will be checked before each print.",
-"🎯 Workflow guidé": "🎯 Guided workflow"
+"🎯 Workflow guidé": "🎯 Guided workflow",
+"Grand format : hauteur finale, découpe et bilan": "Large format: final height, cutting and summary",
+"Hauteur finale voulue (mm, 20 à 1500)": "Wanted final height (mm, 20 to 1500)",
+"Zones où ne pas couper (hauteurs en mm, séparées par des virgules)": "Where not to cut (heights in mm, comma-separated)",
+"ex. 150-190, 230-260 (visage, mains)": "e.g. 150-190, 230-260 (face, hands)",
+"Voir l'aperçu": "See the preview",
+"Trancher toutes les pièces": "Slice all the pieces",
+"tranchage de toutes les pièces… (peut durer plusieurs minutes)": "slicing all the pieces… (can take several minutes)",
+"Grand format tranché": "Large format sliced",
+"indique la hauteur finale voulue": "enter the wanted final height",
+"Coupes en biais (15°, 30°) si elles passent par une section plus fine": "Slanted cuts (15°, 30°) when they go through a thinner section",
+"Les coupes en biais laissaient une pièce trop grande : coupes alignées gardées.": "The slanted cuts left a piece too big: aligned cuts kept.",
+"Demander son avis à l'IA (elle regarde le modèle et choisit parmi les coupes proposées ; plus long)": "Ask the AI for its opinion (it looks at the model and chooses among the proposed cuts; slower)",
+"l'IA regarde le modèle et choisit les coupes… (environ une minute)": "the AI is looking at the model and choosing the cuts… (about a minute)",
+"Avis de l'IA suivi": "AI opinion followed",
+"Avis de l'IA non suivi": "AI opinion not followed",
+"aucune des coupes préférées ne laisse toutes les pièces sur le plateau": "none of the preferred cuts leaves every piece on the plate",
+"le CLI vibe est introuvable": "the vibe CLI cannot be found",
+"pas de liste « choix » dans la réponse": "no “choix” list in the reply",
+"réponse sans JSON lisible": "reply without readable JSON",
+"Décris la pièce à fabriquer : « une boîte de 100 × 60 mm avec couvercle »…": "Describe the part to make: “a 100 × 60 mm box with a lid”…",
+"Joindre une photo (objet ou dessin posé à plat)": "Attach a photo (a flat object or drawing)",
+"Joindre une photo": "Attach a photo",
+"Photo jointe": "Photo attached",
+"Retirer la photo": "Remove the photo",
+"photo jointe": "photo attached",
+"contour trouvé": "outline found",
+"contour trouvé (rouge, trous en bleu) :": "outline found (red, holes in blue):",
+"Fais-en une pièce : le plus grand côté mesure … mm, épaisseur 3 mm": "Make a part of it: the longest side is … mm, 3 mm thick",
+"✦ Assistant": "✦ Assistant",
+"Demander à l'assistant : créer une pièce, d'après une photo ou une description": "Ask the assistant: make a part from a photo or a description",
+"Aucun modèle choisi : décris une pièce à fabriquer (« un vase de 10 cm », « un crochet mural ») ou touche 📷 pour joindre la photo d'un objet plat posé sur une feuille, puis donne sa taille réelle.": "No model chosen: describe a part to make (“a 10 cm vase”, “a wall hook”) or tap 📷 to attach a photo of a flat object lying on a sheet of paper, then give its real size.",
+"Connexion coupée pendant le travail.": "Connection lost during the work.",
+"L'assistant a peut-être continué sur le serveur : la bibliothèque est rechargée, regarde les nouveaux fichiers.": "The assistant may have carried on on the server: the library was reloaded, look for new files."
 },
 "patterns": [
 [
@@ -2331,6 +2364,78 @@
 [
 "IA: {}",
 "AI: {}"
+],
+[
+"Aucune coupe discrète possible sur l'axe {} : coupe à intervalles réguliers.",
+"No discreet cut possible along axis {}: cutting at even intervals."
+],
+[
+"{} cheville(s) ont une paroi de moins de {} mm autour du trou.",
+"{} dowel(s) have a wall thinner than {} mm around the hole."
+],
+[
+"{} ({}) ne tient pas sur le plateau, même posée à plat.",
+"{} ({}) does not fit on the plate, even laid flat."
+],
+[
+"{} est très petite ({}) : imprimée avec les chevilles, à coller.",
+"{} is very small ({}): printed with the dowels, to be glued."
+],
+[
+"{} ne tient dans aucune des six poses.",
+"{} fits in none of the six positions."
+],
+[
+"hauteur finale entre {} et {} mm (reçu {})",
+"final height between {} and {} mm (got {})"
+],
+[
+"plan à corriger avant de trancher : {}",
+"plan to fix before slicing: {}"
+],
+[
+"zone illisible : « {} » (écris de-à en mm, ex. 150-190)",
+"unreadable zone: “{}” (write from-to in mm, e.g. 150-190)"
+],
+[
+"Aperçu impossible : {}",
+"Preview impossible: {}"
+],
+[
+"Tranchage impossible : {}",
+"Slicing impossible: {}"
+],
+[
+"La coupe {} traverse une zone interdite : aucune autre position ne convient.",
+"The {} cut goes through a forbidden zone: no other position works."
+],
+[
+"Aucune cheville possible sur la coupe {} (section trop fine) : les deux pièces seront à coller sans repère.",
+"No dowel possible on the {} cut (section too thin): the two pieces will be glued without alignment."
+],
+[
+"le contrôle refuse ce plan : {}",
+"the check refuses this plan: {}"
+],
+[
+"la coupe {} n'existe pas",
+"cut {} does not exist"
+],
+[
+"numéro de coupe illisible : {}",
+"unreadable cut number: {}"
+],
+[
+"le CLI n'a pas répondu ({})",
+"the CLI did not answer ({})"
+],
+[
+"Le modèle contient {} objets séparés, éloignés les uns des autres : la découpe les traiterait comme un seul bloc. Sépare-les (un fichier par objet) avant de couper.",
+"The model holds {} separate objects, far from one another: the cut would treat them as a single block. Separate them (one file per object) before cutting."
+],
+[
+"Photo refusée : {}",
+"Photo refused: {}"
 ],
 [
 "{} : {}",

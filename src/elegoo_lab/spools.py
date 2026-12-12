@@ -17,6 +17,7 @@ from . import catalog, colors, slicer
 
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 FAR_DE = 25.0  # beyond this ΔE the closest spool is visibly another colour
+DISTINCT_DE = 12.0  # two model colours further apart are meant to differ (colors.analyze already fused closer shades)
 LOW_TEMP = {"PLA", "PLA+", "PLA-CF", "TPU"}  # materials printed around 190-230 °C
 # the printer's colour palette is coarse (pure red is ΔE 33 from a Christmas red): a typed-in spool is
 # one of the user's own when that one is near enough and clearly nearer than the next one
@@ -176,6 +177,107 @@ def single(
     }
 
 
+def colour_name(hex_: str) -> str:
+    """A plain French name for a colour (« jaune », « rouge »), the same as the workshop's colourName."""
+    import colorsys
+
+    r, g, b = (c / 255 for c in colors._rgb(hex_))
+    h, l_, s = colorsys.rgb_to_hls(r, g, b)
+    h *= 360
+    if l_ > 0.88 or (s < 0.15 and l_ > 0.75):
+        return "blanc"
+    if l_ < 0.12:
+        return "noir"
+    if s < 0.15:
+        return "gris"
+    for top, name in (
+        (15, "rose" if l_ > 0.7 else "rouge"),
+        (40, "marron" if l_ < 0.35 else "orange"),
+        (65, "or" if s < 0.75 and l_ < 0.6 else "jaune"),
+        (165, "vert"),
+        (200, "turquoise"),
+        (255, "bleu"),
+        (290, "violet"),
+        (345, "rose"),
+    ):
+        if h < top:
+            return name
+    return "rose" if l_ > 0.7 else "rouge"
+
+
+def _du(name: str) -> str:
+    return ("de l'" if name[0] in "aeiouy" else "du ") + name
+
+
+def _le(name: str) -> str:
+    return ("l'" if name[0] in "aeiouy" else "le ") + name
+
+
+def to_load(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) -> list[str]:
+    """The colours to load for a faithful print: those of the model (2 % or more) no spool comes near,
+    by name, biggest share first."""
+    if not trays or not model_colours:
+        return []
+    lab = colors._to_lab(np.array([colors._rgb(c["hex"]) for c in model_colours]))
+    tl = colors._to_lab(np.array([colors._rgb(t["color"]) for t in trays]))
+    de = np.linalg.norm(lab[:, None] - tl[None], axis=2).min(axis=1)
+    out: list[str] = []
+    for c, d in sorted(zip(model_colours, de, strict=False), key=lambda x: -x[0]["share"]):
+        name = colour_name(c["hex"])
+        if d > FAR_DE and c["share"] >= 2 and name not in out:
+            out.append(name)
+    # near a spool, but another colour of the model already takes it
+    for m in merged(model_colours, trays):
+        name = colour_name(m["colour"]["hex"])
+        if name not in out:
+            out.append(name)
+    return out
+
+
+def merged(
+    model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Model colours (2 % or more) that would vanish if the model were repainted with the spools: their
+    closest spool is also the closest of another model colour that sits nearer to it, and the two
+    colours look clearly different (ΔE > DISTINCT_DE). Each entry: the colour, the one keeping the spool, the spool."""
+    big = [c for c in model_colours if c["share"] >= 2]
+    if not trays or len(big) < 2:
+        return []
+    lab = colors._to_lab(np.array([colors._rgb(c["hex"]) for c in big]))
+    tl = colors._to_lab(np.array([colors._rgb(t["color"]) for t in trays]))
+    de = np.linalg.norm(lab[:, None] - tl[None], axis=2)
+    near = de.argmin(axis=1)
+    out = []
+    for i, c in enumerate(big):
+        rivals = [
+            j
+            for j in range(len(big))
+            if j != i and near[j] == near[i] and de[j, near[j]] < de[i, near[i]]
+        ]
+        rivals = [j for j in rivals if np.linalg.norm(lab[i] - lab[j]) > DISTINCT_DE]
+        if rivals:
+            out.append({"colour": c, "keeps": big[rivals[0]], "tray": trays[int(near[i])]})
+    return out
+
+
+def merged_warnings(lost: list[dict[str, Any]]) -> list[str]:
+    """Plain-French warnings for merged(): the colours are kept apart, the user picks the spools."""
+    out = []
+    for m in lost:
+        lost_hex, keep_hex = m["colour"]["hex"], m["keeps"]["hex"]
+        name, other = colour_name(lost_hex), colour_name(keep_hex)
+        same = name == other  # two greens: the hex codes tell them apart
+        mine = _le(name) + (f" {lost_hex}" if same else "")
+        theirs = _le(other) + (f" {keep_hex}" if same else "")
+        out.append(
+            f"{mine[0].upper()}{mine[1:]} du modèle ({m['colour']['share']:.0f} %) irait sur la même bobine que "
+            f"{theirs} ({m['tray'].get('filament_name') or m['tray']['color']}, bobine {m['tray']['pos'] + 1}) "
+            f"et disparaîtrait : les couleurs du modèle sont gardées séparées. Choisis la bobine de chaque couleur, "
+            f"ou charge {_du(name)}{f' ({lost_hex})' if same else ''}."
+        )
+    return out
+
+
 def far_colours(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]) -> list[str]:
     """Warnings for the model's own colours that no loaded spool comes near (repainting changes them)."""
     if not trays or not model_colours:
@@ -188,8 +290,9 @@ def far_colours(model_colours: list[dict[str, Any]], trays: list[dict[str, Any]]
         t = trays[int(row.argmin())]
         if row.min() > FAR_DE and c["share"] >= 2:
             out.append(
-                f"La couleur {c['hex']} ({c['share']:.0f} % du modèle) n'a pas de bobine proche : elle sera "
-                f"imprimée en {t.get('filament_name') or t['color']} (bobine {t['pos'] + 1}), la plus proche chargée."
+                f"Le {colour_name(c['hex'])} du modèle ({c['hex']}, {c['share']:.0f} %) n'a pas de bobine proche : "
+                f"il sera imprimé en {t.get('filament_name') or t['color']} (bobine {t['pos'] + 1}), la plus proche "
+                f"chargée. Charge {_du(colour_name(c['hex']))} pour être fidèle."
             )
     return out
 

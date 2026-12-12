@@ -323,7 +323,7 @@ async function fwLoad() {
     ? `${st.detected_version} · ${st.is_supported === false ? 'non reconnu' : st.safe_mode ? 'mode safe actif' : 'supporté'} — la liste ci-dessous est ${st.safe_mode ? 'bloquée' : 'à faire sur l’écran'}`
     : '';
 }
-$('fw-details').onclick = () => { $('t-ui').click(); document.querySelector('.mc-screen')?.scrollIntoView({ block: 'center' }); };
+$('fw-details').onclick = () => { $('t-ui').click(); const m = document.querySelector('.mc-screen'); m?.closest('.card')?.classList.add('open'); m?.scrollIntoView({ block: 'center' }); };
 
 /* maintenance */
 function mtRender(list) {

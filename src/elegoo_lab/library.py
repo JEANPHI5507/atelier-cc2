@@ -21,7 +21,7 @@ from . import config
 MESH_EXT = {".stl", ".3mf", ".obj", ".glb", ".gltf", ".ply"}
 ALL_EXT = MESH_EXT | {".gcode"}
 TECHNICAL = re.compile(
-    r"(?<!^calibration)(_canvas\.3mf|_partie\d+\.3mf|_chevilles\.stl|_petites_pieces\.3mf|_scaled\.stl)$",
+    r"(?<!^calibration)(_canvas\.3mf|_partie\d+\.3mf|_chevilles\.stl|_petites_pieces\.3mf|_couleur\d+(_\d+)?\.3mf|_scaled\.stl)$",
     re.I,
 )
 NAME_OK = re.compile(r"^[^/\\\x00-\x1f<>:\"|?*]{1,120}$")
@@ -253,10 +253,49 @@ def delete(names: list[str]) -> list[str]:
     return done
 
 
-def cleanup() -> list[dict[str, Any]]:
-    """What could go: technical files, and G-codes whose model was deleted."""
+def _duplicates(entries: list[dict[str, Any]]) -> list[tuple[dict[str, Any], str]]:
+    """Models whose bytes repeat another's (the same file imported twice: « dragon (2).stl »), each with the
+    copy that stays: the one with prints ready, else the oldest. A copy with its own hand paint or painted
+    supports, or with prints ready of its own, is not a mere copy and stays."""
+    import hashlib
+
+    groups: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for e in entries:
+        if e["kind"] == "modele":
+            groups.setdefault((e["ext"], e["size"]), []).append(e)
     out = []
-    for e in listing():
+    for same_size in groups.values():
+        if len(same_size) < 2:
+            continue
+        by_hash: dict[bytes, list[dict[str, Any]]] = {}
+        for e in same_size:
+            digest = hashlib.sha256((config.MODELS_DIR / e["name"]).read_bytes()).digest()
+            by_hash.setdefault(digest, []).append(e)
+        for twins in by_hash.values():
+            if len(twins) < 2:
+                continue
+            twins.sort(key=lambda e: (-e.get("prets", 0), e["mtime"]))
+            keep = twins[0]["name"]
+            for e in twins[1:]:
+                own = [
+                    config.MODELS_DIR / d / (e["name"] + ".json")
+                    for d in (".retouches", ".marques")
+                ]
+                if e.get("prets") or any(p.exists() for p in own):
+                    continue
+                out.append((e, keep))
+    return out
+
+
+def cleanup() -> list[dict[str, Any]]:
+    """What could go: technical files, G-codes whose model was deleted, and models imported twice."""
+    out = []
+    entries = listing()
+    for e, keep in _duplicates(entries):
+        out.append(
+            {"name": e["name"], "size": e["size"], "raison": f"copie identique de « {keep} »"}
+        )
+    for e in entries:
         if e["kind"] == "technique":
             out.append(
                 {

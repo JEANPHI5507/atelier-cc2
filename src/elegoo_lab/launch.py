@@ -13,6 +13,7 @@ offset: those stay on its screen.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import re
 import unicodedata
@@ -189,6 +190,28 @@ def printer_name(name: str) -> str:
         unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode(),
     ).strip("._")
     return f"{slug or 'piece'}_{hashlib.sha256(name.encode()).hexdigest()[:6]}{suffix}"
+
+
+def library_name(name: str) -> str:
+    """The other way round: the library file a printer file name stands for. A file sent with an accented
+    name comes back from the printer as its ASCII slug ("Presentoir_…_e09848.gcode"): the tablet's layer
+    view, the colour plan and the end-of-print count need the library's own name to find the G-code."""
+    name = Path(name or "").name
+    if not name or (config.MODELS_DIR / name).is_file():
+        return name
+    with contextlib.suppress(OSError):
+        key = (str(config.MODELS_DIR), config.MODELS_DIR.stat().st_mtime_ns)
+        if _slugs.get("key") != key:  # read again only when the library changed
+            _slugs.clear()
+            _slugs["key"] = key
+            for f in config.MODELS_DIR.iterdir():
+                if not f.name.isascii():
+                    _slugs[printer_name(f.name)] = f.name
+        return str(_slugs.get(name, name))
+    return name
+
+
+_slugs: dict[str, Any] = {}
 
 
 def params(
