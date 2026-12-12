@@ -139,7 +139,7 @@ def _split_plates(dest: Path) -> dict[str, list[str]]:
 
 
 def _model_path(name: str) -> Path:
-    p = config.MODELS_DIR / Path(name).name
+    p = config.MODELS_DIR / launch.library_name(name)  # a printer's ASCII name finds its library file
     if not p.is_file():
         raise HTTPException(404, f"modèle introuvable: {name}")
     return p
@@ -898,7 +898,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
 
         mgr = request.app.state.manager
         st = await asyncio.wait_for(mgr.printer.status(), 10)
-        name = Path(st.filename or "").name
+        name = launch.library_name(st.filename or "")
         src = config.MODELS_DIR / name
         if not name or not src.exists():
             raise HTTPException(404, "impression lancée hors de l'atelier : pas de G-code à lire")
@@ -2328,6 +2328,24 @@ def _add_alerts(app: FastAPI) -> None:
     app.router.routes[0:0] = added
 
 
+
+def _install_ascii_upload(cls: Any) -> None:
+    """Wrap ``cls.upload_file`` so the printer always gets an ASCII file name (launch.printer_name)."""
+    _upload_file = cls.upload_file
+
+    async def _upload_ascii(
+        self: Any, path: str | Path, *, remote_name: str | None = None, **kwargs: Any
+    ) -> str:
+        return await _upload_file(
+            self,
+            path,
+            remote_name=launch.printer_name(remote_name or Path(path).name),
+            **kwargs,
+        )
+
+    _upload_ascii._ascii_name = True  # type: ignore[attr-defined]
+    cls.upload_file = _upload_ascii
+
 def create_app(
     *,
     enable_control: bool = False,
@@ -2346,23 +2364,13 @@ def create_app(
     # the printer's upload sends the file name in an HTTP header, which letters like 洋葱头宝宝 cannot
     # ride: every upload leaves with an ASCII name (launch.printer_name), never a pycentauri crash.
     # On the class, so a reconnection's fresh Printer keeps the fix.
+    # CC2Printer has its own upload_file (it overrides Printer's): both are wrapped, each around its own.
+    from pycentauri.cc2 import CC2Printer as _CC2Printer
     from pycentauri.cc2 import Printer as _Printer
 
-    if not getattr(_Printer.upload_file, "_ascii_name", False):
-        _upload_file = _Printer.upload_file
-
-        async def _upload_ascii(
-            self: Any, path: str | Path, *, remote_name: str | None = None, **kwargs: Any
-        ) -> str:
-            return await _upload_file(
-                self,
-                path,
-                remote_name=launch.printer_name(remote_name or Path(path).name),
-                **kwargs,
-            )
-
-        _upload_ascii._ascii_name = True  # type: ignore[attr-defined]
-        cast("Any", _Printer).upload_file = _upload_ascii
+    for _cls in (_Printer, _CC2Printer):
+        if "upload_file" in vars(_cls) and not getattr(_cls.upload_file, "_ascii_name", False):
+            _install_ascii_upload(_cls)
     if not p.host or not p.access_code:
         raise SystemExit(
             "Imprimante non configurée: copie config.example.toml en config.toml "
