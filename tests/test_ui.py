@@ -964,7 +964,14 @@ def test_phone_reaches_the_assistant_with_no_model(browser, site):
 
 
 def test_each_colour_on_its_own_plate(page, site):
-    page.click("#files .file[data-n='deux.glb']")
+    two = trimesh.creation.box((20, 20, 20))  # its own two-colour cube: the brush test repaints deux.glb
+    two.unmerge_vertices()
+    two.visual = trimesh.visual.ColorVisuals(
+        two, face_colors=[[200, 0, 0, 255]] * 6 + [[0, 120, 0, 255]] * 6
+    )
+    two.export(Path(site["lib"]) / "deux plateaux.glb")
+    page.reload()
+    page.click("#files .file[data-n='deux plateaux.glb']")
     page.wait_for_selector("#bycol-box:not([hidden])", timeout=30000)  # two colours: the choice shows
     page.check("#by-colour")
     assert page.is_visible("#bycol-note")

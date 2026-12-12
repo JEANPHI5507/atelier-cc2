@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 MARGIN_MM = 10.0  # keep pieces comfortably inside the bed
+Z_MARGIN_MM = 2.0  # height only needs a hair of room
 PIN_D = 5.0  # dowel diameter
 PIN_DEPTH = 8.0  # hole depth on each side of a cut
 PIN_DEPTH_SHORT = 5.0  # fallback where 8 mm would break through a thin wall
@@ -214,7 +215,10 @@ def rest_flat(v: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, bool]:
 
 def plan(extent: np.ndarray, max_mm: float) -> list[tuple[int, int]]:
     """How many pieces along each axis: [(axis, count), ...] for axes that need cutting."""
-    return [(a, math.ceil(e / max_mm)) for a, e in enumerate(extent) if e > max_mm]
+    z_max = max_mm + MARGIN_MM - Z_MARGIN_MM  # the side margin (skirt, purge tower) does not apply to the height
+    return [
+        (a, math.ceil(e / max_mm)) for a, e in enumerate(extent) if e > (z_max if a == 2 else max_mm)
+    ]
 
 
 STEP_MM = 2.0  # section profile resolution

@@ -6486,7 +6486,7 @@ def test_cut_thin_wall_and_no_cut_needed():
         np.asarray(spindle.vertices),
         np.asarray(spindle.faces),
         np.ones(len(spindle.faces), int),
-        max_mm=20.0,
+        max_mm=15.0,  # 26.6 mm tall: over 15 + the height allowance, cut once in the middle
         smart=False,
     )
     assert res.pin_count == 1 and res.pin_depths == [cut.PIN_DEPTH_SHORT]
