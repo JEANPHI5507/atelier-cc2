@@ -7,6 +7,7 @@ import contextlib
 import hashlib
 import json
 import re
+import secrets
 import shutil
 import threading
 import time
@@ -2119,6 +2120,47 @@ class SameOriginGuard:
         await self.app(scope, receive, send)
 
 
+class StartToken:
+    """Starting a print needs the X-CC2-Jeton header: a token drawn when the server starts, that the
+    workshop's pages read from /lab/api/context.
+
+    It stops a blind ``curl -X POST …/print/start`` (a script, an agent following its rules), on the
+    workshop's route and on pycentauri's bare one. It is a speed bump, not a lock: a program of this PC
+    can read the token as the page does. Pause, stop and the rest stay free: stopping must never wait.
+    """
+
+    PATHS = {"/print/start", "/lab/api/print/start"}
+    HEADER = "x-cc2-jeton"
+
+    def __init__(self, app: Any, token: str) -> None:
+        self.app, self.token = app, token.encode()
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] == "POST"
+            and scope["path"].rstrip("/") in self.PATHS
+        ):
+            got = dict(scope.get("headers", [])).get(self.HEADER.encode(), b"")
+            if not secrets.compare_digest(got, self.token):
+                body = json.dumps(
+                    {"detail": "Lancement refusé : jeton absent ou périmé (recharge la page de l'atelier)."}
+                ).encode()
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": 403,
+                        "headers": [
+                            (b"content-type", b"application/json"),
+                            (b"content-length", str(len(body)).encode()),
+                        ],
+                    }
+                )
+                await send({"type": "http.response.body", "body": body})
+                return
+        await self.app(scope, receive, send)
+
+
 def _add_alerts(app: FastAPI) -> None:
     """Start the print watcher with the printer connection, and expose its events."""
     from contextlib import asynccontextmanager
@@ -2388,6 +2430,8 @@ def create_app(
         GZipMiddleware, minimum_size=4096
     )  # G-code paths and previews compress ~2.5x
     app.add_middleware(SameOriginGuard)
+    start_token = secrets.token_urlsafe(24)
+    app.add_middleware(StartToken, token=start_token)
     if lan:
         from . import access
 
@@ -2440,6 +2484,7 @@ def create_app(
 
         return {
             "control": enable_control,
+            "jeton": start_token,  # for X-CC2-Jeton on /print/start (see StartToken)
             "host": p.host,
             "lan": lan,
             "local": is_local(request.client.host if request.client else None),

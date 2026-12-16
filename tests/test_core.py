@@ -5813,8 +5813,16 @@ def test_web_live_sim_more_endpoints(tmp_path, monkeypatch):
             )
             assert r.status_code == 200, r.text
             assert client.get("/lab/api/bobines/check/cube.stl").status_code == 200
+            # sans le jeton (ou avec un faux), aucune des deux routes de lancement ne passe
+            start = {"filename": "cube_20mm.gcode"}
+            for path in ("/lab/api/print/start", "/print/start"):
+                for bad in ({}, {"X-CC2-Jeton": "faux"}):
+                    r = client.post(path, json=start, headers={**hdrs, **bad})
+                    assert r.status_code == 403 and "jeton" in r.text, (path, bad, r.text)
+            jeton = client.get("/lab/api/context").json()["jeton"]
+            assert len(jeton) >= 24
             r = client.post(
-                "/lab/api/print/start", json={"filename": "cube_20mm.gcode"}, headers=hdrs
+                "/lab/api/print/start", json=start, headers={**hdrs, "X-CC2-Jeton": jeton}
             )
             assert r.status_code == 200 and r.json().get("ok"), r.text
             r = client.get("/status")

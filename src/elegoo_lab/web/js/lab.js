@@ -1669,7 +1669,7 @@ async function workflowShow() {
     { id: 'tranche', label: 'Trancher pour la CC2',
       run: async () => { const r = await api(`/models/${name}/prepare-print`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return r.gcode && r.gcode[0] ? nice(r.gcode[0]) : 'tranché'; } },
     { id: 'lance', label: "Lancer l'impression sur la CC2",
-      run: async () => { if (!w.gcode) throw new Error("tranche d'abord"); await api('/print/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: w.gcode }) }); return "envoyé à l'imprimante"; } },
+      run: async () => { if (!w.gcode) throw new Error("tranche d'abord"); await api('/print/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CC2-Jeton': ctx.jeton || '' }, body: JSON.stringify({ filename: w.gcode }) }); return "envoyé à l'imprimante"; } },
   ];
   const box = chatAdd('assistant', `<b>Workflow guidé : ${esc(nice(sel.name))}</b><div class="wf"></div>`);
   const wf = box.querySelector('.wf');
@@ -2013,7 +2013,7 @@ $('ln-go').onclick = async () => {
       if (!r.ok) throw new Error(j.detail || r.statusText);
       go.innerHTML = '<span class="spin"></span>Lancement…';
     }
-    await api('/print/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    await api('/print/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CC2-Jeton': ctx.jeton || '' }, body: JSON.stringify(body) });
     $('launch').close(); toast('Impression lancée : suis-la dans l\'onglet Imprimante', 'ok');
     launchCtx.onStarted?.();
   } catch (e) { toast('Lancement impossible : ' + e.message, 'bad'); }
