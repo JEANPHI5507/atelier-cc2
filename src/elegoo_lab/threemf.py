@@ -41,6 +41,10 @@ UNITS = {
 }
 
 
+# bumped when the reader changes what a file turns into, so cached previews of the same file are rebuilt
+READER_VERSION = 2
+
+
 @dataclass
 class Part:
     name: str
@@ -54,6 +58,7 @@ class Part:
         None  # paint_supports code per face (support here / never here)
     )
     seam: list[str | None] | None = None  # paint_seam code per face (seam here / never here)
+    kind: str = "normal_part"  # Bambu/Orca part subtype: negative_part cuts, modifiers/blockers only tune the slicing
 
 
 @dataclass
@@ -255,6 +260,7 @@ def _read(path: Path) -> Project:
     obj_ext: dict[str, int] = {}
     obj_name: dict[str, str] = {}
     part_ext: dict[str, int] = {}
+    part_kind: dict[str, str] = {}
     for om in re.finditer(r'<object id="(\d+)">(.*?)</object>', settings, re.S):
         body = om.group(2)
         head = body.split("<part", 1)[0]
@@ -265,8 +271,10 @@ def _read(path: Path) -> Project:
             r'key="name" value="([^"]*)"', head
         ):  # the slicer's name for the object, shown to the user
             obj_name[om.group(1)] = html.unescape(nm.group(1))
-        for pm in re.finditer(r'<part id="(\d+)"[^>]*>(.*?)</part>', body, re.S):
-            e = re.search(r'key="extruder" value="(\d+)"', pm.group(2))
+        for pm in re.finditer(r'<part id="(\d+)"([^>]*)>(.*?)</part>', body, re.S):
+            if k := re.search(r'subtype="(\w+)"', pm.group(2)):
+                part_kind[pm.group(1)] = k.group(1)
+            e = re.search(r'key="extruder" value="(\d+)"', pm.group(3))
             if e:
                 part_ext[pm.group(1)] = int(e.group(1))
 
@@ -316,7 +324,9 @@ def _read(path: Path) -> Project:
         comps = el.find(f"{{{CORE}}}components")
         if comps is None:
             ext = part_ext.get(oid) or obj_ext.get(top_id) or 1
-            return [mesh_part(el, mats, xf, el.get("name") or name, ext)]
+            part = mesh_part(el, mats, xf, el.get("name") or name, ext)
+            part.kind = part_kind.get(oid, "normal_part")
+            return [part]
         parts = []
         for c in comps:
             target = c.get(f"{{{PROD}}}path") or doc_path
@@ -333,10 +343,39 @@ def _read(path: Path) -> Project:
         oid = item.get("objectid")
         el = cache[root_name][0][oid]
         name = obj_name.get(oid) or el.get("name") or f"objet {oid}"
-        objects.append(
-            Object(name, flatten(root_name, oid, _matrix(item.get("transform")), oid, name))
-        )
+        parts = flatten(root_name, oid, _matrix(item.get("transform")), oid, name)
+        objects.append(Object(name, _apply_cutters(parts)))
     return Project(objects, colours)
+
+
+def _apply_cutters(parts: list[Part]) -> list[Part]:
+    """Bambu/Orca "negative parts" carve the solid parts; modifiers and support blockers/enforcers only tune the
+    slicing. None of them is printable geometry, so drop them, after subtracting the negatives where that is
+    safe (a part carrying per-face paint or colours would lose it, so it is left as it is)."""
+    solid = [p for p in parts if p.kind == "normal_part"]
+    cutters = [p for p in parts if p.kind == "negative_part"]
+    if not cutters:
+        return solid
+    import manifold3d as mf  # noqa: PLC0415
+
+    def solid_of(p: Part) -> mf.Manifold:
+        return mf.Manifold(mf.Mesh(p.vertices.astype(np.float32), p.faces.astype(np.uint32)))
+
+    cut = None
+    for c in cutters:
+        m = solid_of(c)
+        cut = m if cut is None else cut + m
+    for p in solid:
+        if p.paint or p.face_rgb is not None or p.supports or p.seam:
+            continue
+        try:
+            out = (solid_of(p) - cut).to_mesh()
+        except Exception:  # noqa: BLE001, S112  # a non-manifold part: keep it uncut rather than lose it
+            continue
+        if len(out.tri_verts):
+            p.vertices = np.asarray(out.vert_properties)[:, :3].astype(float)
+            p.faces = np.asarray(out.tri_verts).astype(int)
+    return solid
 
 
 _NS = (

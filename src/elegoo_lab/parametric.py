@@ -380,6 +380,16 @@ def _more() -> list[Kind]:
             pm.gear,
         ),
         Kind(
+            "camion",
+            "Camion-caisse personnalisable (4 couleurs)",
+            "Camion jouet à cabine avancée, texte de votre choix incrusté sur les deux flancs ; à imprimer couché sur le côté, sans supports.",
+            [
+                Param("texte", "Texte sur la caisse", "Hello World!", kind="text"),
+                Param("echelle", "Échelle", 1.0, 0.6, 2.0, "×"),
+            ],
+            pm.box_truck,
+        ),
+        Kind(
             "porte_cles",
             "Porte-clés prénom (2 couleurs)",
             "Le contour suit les lettres ; le prénom ressort d'une autre couleur.",
@@ -508,9 +518,7 @@ def preview(key: str, values: dict[str, Any]) -> tuple[bytes, list[float]]:
     palette = [
         c if isinstance(c, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", c) else colorize.PALETTE[i]
         for i, c in enumerate(given)
-    ] + colorize.PALETTE[
-        len(given) :
-    ]  # an empty slot keeps its place
+    ] + colorize.PALETTE[len(given) :]  # an empty slot keeps its place
     scene = trimesh.Scene()
     for nm, v, f, slot in objects:
         rgb = tuple(int(palette[slot - 1].lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))

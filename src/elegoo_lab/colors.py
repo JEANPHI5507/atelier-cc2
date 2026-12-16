@@ -413,8 +413,11 @@ def _mesh_project(path: Path) -> threemf.Project:
                 visg = g.visual
                 vis = visg.to_color() if isinstance(visg, trimesh.visual.TextureVisuals) else visg
                 cv = cast("trimesh.visual.ColorVisuals", vis)
+                vcol = np.asarray(cv.vertex_colors, dtype=float)
+                if vcol.ndim == 1:  # plain material, no texture/UV: trimesh gives one RGBA for the whole mesh
+                    vcol = np.tile(vcol, (len(g.vertices), 1))
                 fc = (
-                    _face_from_vertex(g, np.asarray(cv.vertex_colors, dtype=float)[:, :3])
+                    _face_from_vertex(g, vcol[:, :3])
                     if cv.kind == "vertex"
                     else np.asarray(cv.face_colors, dtype=float)[:, :3]
                 )

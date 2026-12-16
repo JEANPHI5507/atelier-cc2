@@ -42,6 +42,10 @@ def main(
 # Flatten pycentauri's commands into ours (host/code/control come from env set above).
 app.registered_commands.extend(printer_app.registered_commands)
 
+from . import atelier_cli  # noqa: E402
+
+atelier_cli.register(app)  # file, lancer, suivant
+
 
 @app.command("dash")
 def dash(

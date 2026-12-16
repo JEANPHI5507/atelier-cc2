@@ -369,6 +369,106 @@ def keychain(
     ]
 
 
+# --- box truck (4 colours) ---------------------------------------------------------------------
+
+
+def _blob(centres: list[tuple[float, float]], half_y: float, r: float) -> mf.Manifold:
+    """Hull of spheres of radius ``r`` at each side-view centre (x, z), on both flanks (y = ±``half_y``):
+    a solid rounded on every edge whose flanks are flat at y = ±(``half_y`` + ``r``)."""
+    ball = mf.Manifold.sphere(r, 32)
+    return mf.Manifold.batch_hull(
+        [ball.translate([x, y, z]) for x, z in centres for y in (-half_y, half_y)]
+    )
+
+
+def _prism(pts: list[tuple[float, float]], y0: float, y1: float) -> mf.Manifold:
+    """A side-view polygon (x, z) extruded across y0..y1."""
+    return (
+        mf.CrossSection([pts]).extrude(y1 - y0).rotate([90, 0, 0]).translate([0, y1, 0])
+    )  # local z -> -Y
+
+
+def _on_side(sec: mf.CrossSection, depth: float, y_face: float, mirror: bool) -> mf.Manifold:
+    """A 2D shape drawn in the truck's side view (x along, z up), as a ``depth`` mm slab whose outer face is
+    the plane Y = ``y_face``. Seen from outside (from -Y, or from +Y when ``mirror``) it reads the right way."""
+    if mirror:
+        b = sec.bounds()
+        sec = sec.mirror([1, 0]).translate([b[0] + b[2], 0])  # flipped in place
+    slab = sec.extrude(depth).rotate([90, 0, 0])  # local z -> -Y: occupies Y in [-depth, 0]
+    return slab.translate([0, y_face if mirror else y_face + depth, 0])
+
+
+def box_truck(texte: str, echelle: float) -> list[Part]:
+    """Toy box truck, cab-over style: a box rounded on every edge, a cab with a raked windscreen, grille,
+    headlights and bumper, three axles (tandem at the back) whose wheels sit in arches flush with the flanks,
+    a coloured band and the lettering set flush into both sides.
+
+    Slots: 1 body, 2 dark (tyres, hub caps, bumper, grille, chassis), 3 lettering / band / headlights,
+    4 windows. Everything flush with the flat flanks: print it lying on its side, no supports."""
+    half, ink = 15.0, 0.8  # half width, depth of the coloured inlays
+    rad, tyre_w = 7.5, 7.4  # wheel radius, tyre width (0.4 mm sunk into the central web)
+    box_c = [(4.5, 14.5), (61.5, 14.5), (61.5, 41.5), (4.5, 41.5)]
+    cab_c = [(69.0, 12.0), (95.0, 12.0), (95.0, 23.0), (90.0, 34.0), (69.0, 34.0)]
+    box = _blob(box_c, half - 2.5, 2.5)
+    box_in = _blob(box_c, half - 2.5, 2.5 - ink)
+    cab = _blob(cab_c, half - 3.0, 3.0)
+    cab_in = _blob(cab_c, half - 3.0, 3.0 - ink)
+    box_shell, cab_shell = box - box_in, cab - cab_in
+
+    # coloured inlays, cut flush out of the shells
+    band = box_shell ^ _prism([(0, 15.5), (70, 15.5), (70, 18.0), (0, 18.0)], -half, half)
+    side_win = _prism([(77, 24.5), (92.6, 24.5), (88.4, 33.5), (77, 33.5)], -half, half)
+    windscreen = _prism([(88, 25.0), (110, 25.0), (110, 34.5), (88, 34.5)], -11.5, 11.5)
+    windows = cab_shell ^ (side_win + windscreen)
+    grille = cab_shell ^ _prism([(96, 15.5), (110, 15.5), (110, 21.5), (96, 21.5)], -8.5, 8.5)
+    lamps = mf.Manifold()
+    for y in (-11.5, 11.5):
+        lamps += cab_shell ^ _prism([(96, 15.5), (110, 15.5), (110, 19.5), (96, 19.5)], y - 2.0, y + 2.0)
+
+    letters = text_section(texte.strip() or " ", 10.0)
+    x0, z0, x1, z1 = letters.bounds()
+    k = min(1.0, 50.0 / max(x1 - x0, 1e-6))  # letters at most 10 mm tall, 50 mm long
+    letters = letters.scale([k, k]).translate([33 - (x0 + x1) * k / 2, 29.5 - (z0 + z1) * k / 2])
+    text = mf.Manifold()
+    for mirror, yf in ((False, -half), (True, half)):
+        text += _on_side(letters, ink, yf, mirror)
+
+    # wheels: arches cut from each flank, the central web carries the tyres
+    axles = [14.0, 30.0, 84.0]
+    arches = mf.Manifold()
+    tyres, hubs = mf.Manifold(), mf.Manifold()
+    for x in axles:
+        for outer in (-half, half):
+            def disc(r: float, w: float, at: float = outer, x: float = x) -> mf.Manifold:
+                y_top = at + w if at < 0 else at  # the disc spans [at, at + w] or [at - w, at]
+                return mf.Manifold.cylinder(w, r, r, 64).rotate([90, 0, 0]).translate([x, y_top, rad])
+
+            arches += disc(rad + 1.2, tyre_w - 0.4)
+            tyre = disc(rad, tyre_w)
+            rim = disc(rad * 0.6, tyre_w)
+            cap = disc(1.8, tyre_w)
+            tyres += tyre - rim
+            hubs += rim - cap
+            tyres += cap
+    core = half - tyre_w + 0.4  # the chassis reaches into the tyres' inner faces
+    chassis = _prism([(4, 6.0), (99, 6.0), (99, 12.5), (4, 12.5)], -core, core)
+    bumper = _blob([(98.5, 9.0), (98.5, 11.0)], half - 1.5, 1.5)
+
+    shell = box + cab
+    inlays = band + windows + grille + lamps + text
+    body = shell - inlays - arches + hubs
+    dark = (tyres - body) + (grille - arches) + (bumper + chassis - shell - arches)
+    parts = [
+        ("carrosserie", body, 1),
+        ("pneus et calandre", dark, 2),
+        ("texte et bande", (band + lamps + text) - arches, 3),
+        ("vitres", windows, 4),
+    ]
+    if echelle != 1:
+        parts = [(n, m.scale([echelle] * 3), sl) for n, m, sl in parts]
+    return [p for p in parts if not p[1].is_empty()]
+
+
 def _star(r: float, n: int = 5) -> mf.CrossSection:
     return mf.CrossSection(
         [
@@ -407,8 +507,10 @@ def ornament(
 ) -> list[Part]:
     r = diametre / 2
     shape = {
-        "boule": lambda: mf.CrossSection.circle(r, 96)
-        + mf.CrossSection.square([r * 0.36, r * 0.2]).translate([-r * 0.18, r * 0.95]),
+        "boule": lambda: (
+            mf.CrossSection.circle(r, 96)
+            + mf.CrossSection.square([r * 0.36, r * 0.2]).translate([-r * 0.18, r * 0.95])
+        ),
         "etoile": lambda: _star(r),
         "sapin": lambda: _tree(diametre).translate([0, -r]),
     }.get(forme)
@@ -468,7 +570,12 @@ def lithophane(
     ny = max(20, int(nx * g.shape[0] / g.shape[1]))
     from PIL import Image
 
-    g = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((nx, ny), Image.LANCZOS), float) / 255  # type: ignore[type-var,attr-defined,operator]
+    g = (
+        np.asarray(
+            Image.fromarray((g * 255).astype(np.uint8)).resize((nx, ny), Image.LANCZOS), float
+        )
+        / 255
+    )  # type: ignore[type-var,attr-defined,operator]
     hgt = epaisseur_min + (1 - g[::-1]) * (epaisseur_max - epaisseur_min)
     xs, ys = np.arange(nx) * step, np.arange(ny) * step
     x, y = np.meshgrid(xs, ys)

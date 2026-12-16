@@ -70,7 +70,10 @@ def _colours(g: trimesh.Trimesh) -> np.ndarray | None:
         if getattr(vis, "uv", None) is None or (
             getattr(mat, "image", None) is None and getattr(mat, "baseColorTexture", None) is None
         ):
-            return None  # a material without a picture: no real colours
+            base = getattr(mat, "baseColorFactor", None)  # a plain material: one colour for the piece
+            if base is None:
+                return None
+            return np.tile(np.asarray(base, dtype=float)[:4], (len(g.vertices), 1))
         vis = vis.to_color()
     return np.asarray(vis.vertex_colors, dtype=float) if vis.kind == "vertex" else None
 

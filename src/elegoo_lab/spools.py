@@ -90,14 +90,19 @@ def own(tray: dict[str, Any], mine: list[dict[str, Any]] | None = None) -> dict[
     ]
     if not cands or words & VARIANTS:
         return tray
-    lab = colors._to_lab(
-        np.array([colors._rgb(tray["color"])] + [colors._rgb(b["couleur"]) for b in cands])
-    )
-    de = np.linalg.norm(lab[1:] - lab[0], axis=1)
-    i, *rest = np.argsort(de)
-    if de[i] > OWN_DE or (rest and de[rest[0]] < OWN_RATIO * de[i]):
+    # the screen's palette is coarse (a silk and a matte yellow show the same yellow): a tray the printer
+    # calls "Silk" is one of the silk spools; any other is first looked for among the matte ones, then all
+    profils = catalog.profiles()
+
+    def is_silk(b: dict[str, Any]) -> bool:
+        base = (profils.get(b.get("profil")) or {}).get("base", "")
+        return "SILK" in f"{base} {b.get('profil', '')}".upper()
+
+    silk = "SILK" in words
+    pools = [[b for b in cands if is_silk(b)]] if silk else [[b for b in cands if not is_silk(b)], cands]
+    b = next((x for x in (_closest(tray["color"], pool) for pool in pools) if x), None)
+    if b is None:
         return tray
-    b = cands[i]
     return {
         **tray,
         "printer_color": tray["color"],
@@ -105,6 +110,18 @@ def own(tray: dict[str, Any], mine: list[dict[str, Any]] | None = None) -> dict[
         "profile": b["profil"],
         "filament_name": str(b.get("nom") or b["profil"])[:40],
     }
+
+
+def _closest(colour: str, cands: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The spool clearly closest to a printer colour (OWN_DE, OWN_RATIO), or None."""
+    if not cands:
+        return None
+    lab = colors._to_lab(np.array([colors._rgb(colour)] + [colors._rgb(b["couleur"]) for b in cands]))
+    de = np.linalg.norm(lab[1:] - lab[0], axis=1)
+    i, *rest = np.argsort(de)
+    if de[i] > OWN_DE or (rest and de[rest[0]] < OWN_RATIO * de[i]):
+        return None
+    return cands[i]
 
 
 def filament_for(tray: dict[str, Any]) -> str:

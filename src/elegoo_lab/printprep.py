@@ -322,7 +322,8 @@ def prepare_and_slice(
             rotate=rotate,
             palette=palette,
         )
-    if final.max() > mesh.BED_MM - cut.MARGIN_MM:
+    # the margin (skirt, purge tower, bed edges) only matters sideways: the full height is usable
+    if max(final[:2]) > mesh.BED_MM - cut.MARGIN_MM or final[2] > mesh.BED_MM - cut.Z_MARGIN_MM:
         if copies > 1:
             raise ValueError(
                 "plusieurs exemplaires d'un modèle à découper : imprime d'abord un exemplaire"

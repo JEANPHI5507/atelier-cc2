@@ -7447,3 +7447,50 @@ def test_live_journal_keeps_the_connection_alive_while_the_brain_thinks(monkeypa
     events = list(assistant.chat_events("", "réfléchis", []))
     assert events[-1]["type"] == "final" and events[-1]["reply"] == "fini"
     assert sum(e["type"] == "attente" for e in events) >= 3
+
+
+def test_threemf_negative_part_cuts_instead_of_adding(tmp_path):
+    """A Bambu "negative_part" carves the solid; it must not be imported as one more solid block."""
+    import zipfile
+
+    import numpy as np
+
+    from elegoo_lab import threemf
+
+    def box(oid, lo, hi):
+        x0, y0, z0 = lo
+        x1, y1, z1 = hi
+        v = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
+        t = [(0, 2, 3), (0, 3, 1), (4, 5, 7), (4, 7, 6), (0, 1, 5), (0, 5, 4), (2, 6, 7), (2, 7, 3),
+             (0, 4, 6), (0, 6, 2), (1, 3, 7), (1, 7, 5)]  # fmt: skip
+        vs = "".join(f'<vertex x="{a}" y="{b}" z="{c}"/>' for a, b, c in v)
+        ts = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in t)
+        return f'<object id="{oid}" type="model"><mesh><vertices>{vs}</vertices><triangles>{ts}</triangles></mesh></object>'
+
+    ns = 'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"'
+    model = (
+        f'<model unit="millimeter" {ns}><resources>{box(1, (0, 0, 0), (10, 10, 10))}{box(2, (5, -1, -1), (11, 11, 11))}'
+        '<object id="3" type="model"><components><component objectid="1"/><component objectid="2"/></components></object>'
+        '</resources><build><item objectid="3"/></build></model>'
+    )
+    cfg = (
+        '<config><object id="3"><metadata key="name" value="A"/>'
+        '<part id="1" subtype="normal_part"><metadata key="name" value="a"/></part>'
+        '<part id="2" subtype="negative_part"><metadata key="name" value="b"/></part></object></config>'
+    )
+    f = tmp_path / "cut.3mf"
+    with zipfile.ZipFile(f, "w") as z:
+        z.writestr("3D/3dmodel.model", model)
+        z.writestr("Metadata/model_settings.config", cfg)
+    parts = threemf.read(f).objects[0].parts
+    assert len(parts) == 1
+    assert np.isclose(parts[0].vertices[:, 0].max(), 5.0)
+
+
+def test_box_truck_builds_four_watertight_colours():
+    from elegoo_lab import parametric
+
+    _, _, objs, lo, hi = parametric._build("camion", {"texte": "Hello World!", "echelle": 1.0})
+    assert sorted(o[3] for o in objs) == [1, 2, 3, 4]
+    assert all(trimesh.Trimesh(v, f).is_watertight for _, v, f, _ in objs)
+    assert (hi - lo).max() < 100

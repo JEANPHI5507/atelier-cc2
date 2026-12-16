@@ -56,6 +56,28 @@ CHOICES: dict[str, tuple[str, str, dict[str, tuple[str, str]]]] = {
             "cordes": ("archimedeanchords", "Cordes d'Archimède (cercles)"),
         },
     ),
+    # a transparent part shows its inside: lines following the outline (concentric) instead of 45°
+    # diagonals look cleaner and carry light along the part
+    "motif_dessous": (
+        "bottom_surface_pattern",
+        "Motif de la face du dessous",
+        {
+            "lignes_regulieres": ("monotonicline", "Lignes régulières"),
+            "monotone": ("monotonic", "Lignes dans un seul sens"),
+            "lignes": ("rectilinear", "Lignes (aller-retour)"),
+            "concentrique": ("concentric", "Concentrique (suit le contour)"),
+        },
+    ),
+    "motif_plein": (
+        "internal_solid_infill_pattern",
+        "Motif de l'intérieur plein (et du remplissage à 100 %)",
+        {
+            "lignes_regulieres": ("monotonicline", "Lignes régulières"),
+            "monotone": ("monotonic", "Lignes dans un seul sens"),
+            "lignes": ("rectilinear", "Lignes (aller-retour)"),
+            "concentrique": ("concentric", "Concentrique (suit le contour, pièces transparentes)"),
+        },
+    ),
     "paroi_dessus": (
         "only_one_wall_top",
         "Une seule paroi sur le dessus (dessus plus net)",

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { BUSY, api, ctl, nice, toast } from './core.js';
+import { buildPaths } from './lab.js';
 
 /* Tableau de bord live : toutes les données viennent du serveur (/status, /canvas, /lab/api/*).
    Aucun chiffre en dur : si l'imprimante est injoignable, on l'affiche. */
@@ -44,6 +45,7 @@ async function refresh() {
   const busy = st && BUSY.has(st.print_status);
   const prog = st && (busy || file) ? Math.round(st.progress || 0) : 0;
   loadModelFor(file);
+  layerView(busy, file, st && st.layer && st.layer.current);
   if ($('#hello-pct')) $('#hello-pct').textContent = prog + ' %';
   if ($('#hello-name')) $('#hello-name').textContent = file ? nice(file) : 'aucune impression'; $('#hello-name').title = file || '';
   if ($('#hello-eta')) {
@@ -166,7 +168,7 @@ export function startDash() {   // le premier rafraîchissement vient du clic su
 export const refreshDash = () => refresh();
 
 /* ---- vue 3D réelle : le modèle associé à l'impression en cours ---- */
-let renderer, scene, camera, model, spinning = true, loadedFor = null;
+let renderer, scene, camera, model, spinning = true, loadedFor = null, lvPivot = null, lvFor = '', lvParts = null, lvN = 0, lvBusy = false;
 function init3d() {
   const el = $('#view3d'); if (!el || renderer) return;
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -181,7 +183,7 @@ function init3d() {
   const grid = new THREE.GridHelper(256, 16, 0x4a505c, 0x31353d); grid.position.y = 0.02; scene.add(grid);
   const fit = () => { const r = el.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); };
   fit(); new ResizeObserver(fit).observe(el);
-  const loop = () => { requestAnimationFrame(loop); if (spinning && model) model.rotation.y += 0.008; renderer.render(scene, camera); };
+  const loop = () => { requestAnimationFrame(loop); if (spinning) { if (model) model.rotation.y += 0.008; if (lvPivot) lvPivot.rotation.y += 0.008; } renderer.render(scene, camera); };
   loop();
   $('#v-rot').onclick = () => { spinning = !spinning; toast(spinning ? 'Rotation auto' : 'Rotation arrêtée', 'ok'); };
   $('#v-fit').onclick = () => fitCam();
@@ -243,4 +245,41 @@ async function loadModelFor(file) {
     }
     if (tag) tag.textContent = 'CC2 · plateau 256 × 256';
   } catch { if (tag) tag.textContent = 'Aperçu 3D indisponible'; loadKey = null; }
+}
+
+/* Couche en cours : pendant l'impression, la vue 3D montre le G-code réel, imprimé en couleur, reste en gris (comme l'onglet Imprimante) */
+async function layerView(busy, file, cur) {
+  if (!scene) return;
+  const name = (file || '').split('/').pop();
+  if (!busy || !name) {
+    if (lvPivot) lvPivot.visible = false;
+    if (model) model.visible = true;
+    return;
+  }
+  if (name !== lvFor) {
+    if (lvBusy) return;
+    lvBusy = true; lvFor = name; lvParts = null;
+    let d = null;
+    try { d = await api('/models/' + encodeURIComponent(name) + '/paths'); } catch {}   // lancée d'ailleurs : pas dans la bibliothèque
+    lvBusy = false;
+    if (lvPivot) { scene.remove(lvPivot); lvPivot = null; }
+    if (!d || name !== lvFor) return;
+    const { group, parts } = buildPaths(d), grey = new THREE.LineBasicMaterial({ color: 0x8a97a8, transparent: true, opacity: .2 });
+    parts.forEach(p => {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', p.lines.geometry.getAttribute('position'));
+      p.rest = new THREE.LineSegments(g, grey); p.rest.visible = p.lines.visible; group.add(p.rest);
+    });
+    group.rotation.x = -Math.PI / 2;   // le G-code est Z vers le haut
+    lvPivot = new THREE.Group(); lvPivot.add(group); scene.add(lvPivot);
+    lvParts = parts; lvN = d.layers.length;
+  }
+  if (!lvParts || !lvPivot) return;
+  lvPivot.visible = true; if (model) model.visible = false;
+  const th = $('#dthumb'); if (th) th.hidden = true; if (renderer) renderer.domElement.style.visibility = 'visible';
+  const l = Math.max(0, Math.min(lvN, cur || 0));
+  lvParts.forEach(p => {
+    const done = p.start[l] * 2, all = p.start[lvN] * 2;
+    p.lines.geometry.setDrawRange(0, done); p.rest.geometry.setDrawRange(done, all - done);
+  });
+  const tag = $('#plate-tag'); if (tag) tag.textContent = 'Couche ' + l + ' / ' + lvN;
 }

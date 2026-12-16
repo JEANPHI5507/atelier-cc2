@@ -7,7 +7,8 @@ async function pollPrinter() {
   if (!document.hidden) try {   // a hidden tab needs no live status: it will catch up on return
     const s = await (await fetch('/status')).json(), ps = s.print_status ?? 0, busy = ![0, 8, 9].includes(ps);
     $('printer').className = 'pill ' + (busy ? 'busy' : 'ok');
-    $('printer-txt').textContent = `${STATE[ps] || 'État ' + ps}${busy && s.progress != null ? ' · ' + s.progress + ' %' : ''}`;
+    const ly = busy && s.layer?.current != null ? ` · couche ${s.layer.current}${s.layer.total ? '/' + s.layer.total : ''}` : '';   // la couche en cours reste visible sur tous les onglets
+    $('printer-txt').textContent = `${STATE[ps] || 'État ' + ps}${ly}${busy && s.progress != null ? ' · ' + s.progress + ' %' : ''}`;
     $('printer-temp').textContent = ` · buse ${Math.round(s.temperatures?.nozzle?.actual ?? 0)} °C`;
   } catch { $('printer').className = 'pill'; $('printer-txt').textContent = 'Injoignable'; $('printer-temp').textContent = ''; }
   setTimeout(pollPrinter, 4000);
@@ -138,14 +139,18 @@ async function pvStatus() {
     });
     // temperatures
     const T = s.temperatures || {}, rows = [['nozzle', 'Buse', 300], ['bed', 'Plateau', 110], ['chamber', 'Caisson', 60]];
-    if (!$('pv-temps').children.length) $('pv-temps').innerHTML = rows.map(([k, l, max]) => `<div class="temp"><div><div class="lbl">${l}</div><div class="now" id="t-${k}">–</div><span class="heat"><i id="th-${k}"></i></span></div>
+    if (!$('pv-temps').children.length) $('pv-temps').innerHTML = rows.map(([k, l, max]) => `<div class="temp"><div><div class="lbl">${l}</div><div class="now" id="pv-t-${k}">–</div><span class="heat"><i id="th-${k}"></i></span></div>
       <input type="number" min="0" max="${max}" step="5" id="tv-${k}" aria-label="Consigne ${l}" data-ctl ${ctx.control ? '' : 'disabled'}><button class="btn" data-ctl data-settemp="${k}" ${ctx.control ? '' : 'disabled'}>Régler</button></div>`).join('');
     for (const [k] of rows) {
       const t = T[k] || {}, a = Math.round(t.actual ?? 0), g = Math.round(t.target ?? 0);
-      $('t-' + k).innerHTML = `${a}°<small> ${g ? '→ ' + g + '°' : 'arrêté'}</small>`;
+      $('pv-t-' + k).innerHTML = `${a}°<small> ${g ? '→ ' + g + '°' : 'arrêté'}</small>`;
       $('th-' + k).style.width = g ? Math.min(100, 100 * a / g) + '%' : '0';
       if (document.activeElement !== $('tv-' + k)) $('tv-' + k).placeholder = g || 0;
     }
+    // fans: the CC2 reports 0-255 per fan (alerts.py reads them the same way)
+    const FANS = [['ModelFan', 'Pièce'], ['AuxiliaryFan', 'Auxiliaire'], ['BoxFan', 'Caisson']], fs = raw.CurrentFanSpeed || {};
+    $('pv-fans').innerHTML = FANS.map(([k, l]) => { const p = Math.round(100 * (+fs[k] || 0) / 255);
+      return `<div class="fan"><span class="lbl">${l}</span><b>${p} %</b><span class="heat"><i style="width:${p}%"></i></span></div>`; }).join('');
     nozzleAt(raw.CurrenCoord, busy);
     $('pv-light').checked = !!raw.LightStatus?.SecondLight;
     $('pv-cam-light').hidden = !!raw.LightStatus?.SecondLight || !raw.LightStatus;   // light off: the camera shows black

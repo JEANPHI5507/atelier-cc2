@@ -47,6 +47,7 @@ from . import (
     slicer,
     spools,
     stock,
+    threemf,
 )
 
 WEB = Path(__file__).parent / "web"
@@ -651,7 +652,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
             else None
         )
         palette = _pal(pal.split(",") if pal else None)
-        key = (src.name, src.stat().st_mtime, map or "", palette)
+        key = (src.name, src.stat().st_mtime, map or "", palette, threemf.READER_VERSION)
         # an AI model's preview weighs several MB: the browser keeps it and only asks whether it changed
         etag = '"' + hashlib.sha256(repr(key).encode()).hexdigest()[:20] + '"'
         cache = {"ETag": etag, "Cache-Control": "private, no-cache"}

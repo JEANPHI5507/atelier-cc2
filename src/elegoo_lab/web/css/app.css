@@ -373,6 +373,11 @@
   .temp .heat { display: block; height: 5px; border-radius: 99px; background: var(--line); margin-top: 6px; overflow: hidden; }
   .temp .heat i { display: block; height: 100%; background: linear-gradient(90deg, var(--acc), #ffb067); border-radius: 99px; transition: width .6s; }
   .temp input { width: 78px; height: 34px; text-align: right; }
+  .fans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 0 4px; border-top: 1px solid var(--line); }
+  .fan .lbl { display: block; font-size: 12px; color: var(--dim); }
+  .fan b { font-size: 16px; font-weight: 650; }
+  .fan .heat { display: block; height: 4px; border-radius: 99px; background: var(--line); margin-top: 5px; overflow: hidden; }
+  .fan .heat i { display: block; height: 100%; background: var(--acc); border-radius: 99px; transition: width .6s; }
   .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
   .presets .btn { height: 30px; font-size: 12.5px; padding: 0 10px; }
   .ask { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px;
@@ -410,8 +415,8 @@
     .pv .col, .pv .side { display: contents; } .pv .o1 { order: 1; } .pv .o2 { order: 2; } .pv .late { order: 3; } }
 
   /* the printer pill grew with the print's name and temperature: below 1440 px the buttons keep only their icon */
-  @media (max-width: 1440px) { header { gap: 12px; } #printer-txt { max-width: 190px; overflow: hidden; text-overflow: ellipsis; } }
-  @media (max-width: 1100px) { #sim { display: none; } #printer-temp { display: none; } #printer-txt { max-width: 150px; } header { gap: 8px; padding: 0 14px; } }
+  @media (max-width: 1440px) { header { gap: 12px; } #printer-txt { max-width: 280px; overflow: hidden; text-overflow: ellipsis; } }
+  @media (max-width: 1100px) { #sim { display: none; } #printer-temp { display: none; } #printer-txt { max-width: 230px; } header { gap: 8px; padding: 0 14px; } }
   @media (max-width: 1440px) { #ai-open span, #phone-open span, #install span, #board-open span, #help-open span { display: none; } }
   @media (max-width: 1180px) { .brand span { display: none; } }
   @media (max-width: 1100px) { #lab { grid-template-columns: 250px minmax(0,1fr) 320px; } }
