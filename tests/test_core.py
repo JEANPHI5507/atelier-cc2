@@ -7507,3 +7507,21 @@ def test_box_truck_builds_four_watertight_colours():
     assert sorted(o[3] for o in objs) == [1, 2, 3, 4]
     assert all(trimesh.Trimesh(v, f).is_watertight for _, v, f, _ in objs)
     assert (hi - lo).max() < 100
+
+
+# --- lancer-sur (~/jarvis) appelle atelier_cli._start et _slot_map : leur signature est un contrat ---
+
+
+def test_lancer_sur_depend_de_start():
+    """Si ce test casse, ~/jarvis/lancer_sur.py casse aussi : mets-le à jour avec la nouvelle signature."""
+    import inspect
+
+    from elegoo_lab import atelier_cli
+
+    assert inspect.iscoroutinefunction(atelier_cli._start)
+    assert str(inspect.signature(atelier_cli._start)) == "(name: 'str', bobine: 'str | None', essai: 'bool') -> 'None'"
+    assert str(inspect.signature(atelier_cli._slot_map)) == (
+        "(arg: 'str | None', tools: 'list[dict[str, Any]]') -> 'list[dict[str, int]] | None'"
+    )
+    for nom in ("queue", "save_queue", "find"):  # aussi utilisés par lancer-sur
+        assert callable(getattr(atelier_cli, nom))

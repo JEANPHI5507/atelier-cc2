@@ -142,6 +142,9 @@ def _slot_map(arg: str | None, tools: list[dict[str, Any]]) -> list[dict[str, in
     return out
 
 
+# ⚠ ~/jarvis/bin/lancer-sur (la porte de Jarvis : PLA/PETG direct, le reste confirmé sur le téléphone) appelle
+# _start et _slot_map directement. Changer leur signature casse lancer-sur : le test
+# test_lancer_sur_depend_de_start la surveille, mets lancer_sur.py à jour en même temps.
 async def _start(name: str, bobine: str | None, essai: bool) -> None:
     from pycentauri.connect import connect_auto
 
