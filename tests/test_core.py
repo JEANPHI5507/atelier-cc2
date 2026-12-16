@@ -4006,6 +4006,7 @@ def test_web_simple_get_endpoints(web):
         assert r.status_code == 200, path
 
 
+@pytest.mark.usefixtures("sans_outils_locaux")
 def test_slicer_gcode_helpers():
     from elegoo_lab import slicer
 
@@ -4040,6 +4041,7 @@ async def test_importlink_validation():
     assert importlink._from_zip(buf.getvalue()) == [("a.stl", b"solid\nendsolid")]
 
 
+@pytest.mark.usefixtures("sans_outils_locaux")
 def test_vision_nms_and_no_model():
     import numpy as np
 
@@ -4185,6 +4187,7 @@ def test_firmware_integration_helpers():
     firmware.firmware_manager._safe_mode = False
 
 
+@pytest.mark.usefixtures("sans_outils_locaux")
 def test_cli_colors_and_slice_profiles(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
@@ -4459,6 +4462,7 @@ def test_assistant_config_helpers(tmp_path, monkeypatch):
     assert assistant.cli_bin() is None
 
 
+@pytest.mark.usefixtures("sans_outils_locaux")
 def test_cli_help_and_slice_without_slicer(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
@@ -4985,6 +4989,7 @@ def test_assistant_chat_api_mocked(tmp_path, monkeypatch):
         assistant.chat("cube.stl", "x")
 
 
+@pytest.mark.usefixtures("sans_outils_locaux")
 async def test_vision_prediction_annotate_grab():
     import io
 

@@ -30,3 +30,14 @@ def fake_printer_env(monkeypatch):
     monkeypatch.setenv("CC2_ACCESS_CODE", fakeprinter.SIM_CODE)
     monkeypatch.setenv("CC2_SERIAL", fakeprinter.SIM_SERIAL)
     fakeprinter.patch_pycentauri()
+
+
+@pytest.fixture
+def sans_outils_locaux(monkeypatch, tmp_path_factory):
+    """As on a fresh clone: no OrcaSlicer in tools/ and no anti-failure model, whatever this machine has installed
+    (``make slicer`` / ``make ia``). For tests that check the messages shown when they are missing."""
+    from elegoo_lab import slicer, vision
+
+    vide = tmp_path_factory.mktemp("outils")
+    monkeypatch.setattr(slicer, "TOOLS", vide / "orcaslicer")
+    monkeypatch.setattr(vision, "model_path", lambda: vide / "obico" / "model.onnx")
