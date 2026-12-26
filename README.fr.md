@@ -41,6 +41,13 @@ appareil de la maison.
   proposée la fois suivante, stock et coût des bobines, carnet d'entretien.
 - **Générer par IA** (facultatif) : une photo ou une phrase devient un modèle 3D en couleurs, via un
   [ComfyUI](https://github.com/comfyanonymous/ComfyUI) sur une machine avec carte graphique.
+- **Tranchage IA** (facultatif, via Mistral) : l'IA propose des réglages, l'atelier les tranche pour de vrai et garde
+  le meilleur.
+- **Contrôle avant impression** : chaque G-code est relu (températures, débit, limites du plateau, arrêt des chauffes).
+- **Fabriquer** : la fabrication étape par étape en 3D, jusqu'à l'assemblage.
+- **Essayer** : voir la pièce de jour, de nuit ou éclairée, avec les couleurs de tes bobines.
+- **Lancement programmé** : une impression démarre à l'heure choisie, seulement si la caméra voit un plateau vide.
+- **Shorts** : une vidéo verticale montée à partir d'une impression, avec voix off facultative.
 
 ## Démarrage rapide
 

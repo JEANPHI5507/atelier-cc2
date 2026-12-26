@@ -22,3 +22,7 @@ src/elegoo_lab/web/vendor/cc2/
 /jarvis/
 /porte-cles 205/
 *.3mf
+
+# rapports et rendus temporaires
+.coverage
+.vue_assiette.png

@@ -40,6 +40,13 @@ post-print review. It runs at home, on a Linux PC or small server, and opens fro
   time, spool stock and cost, a maintenance log.
 - **Generate with AI** (optional): a photo or a sentence becomes a coloured 3D model, through a
   [ComfyUI](https://github.com/comfyanonymous/ComfyUI) running on a machine with a graphics card.
+- **AI slicing** (optional, through Mistral): the AI suggests settings, the workshop actually slices them and keeps the
+  best one.
+- **Pre-print check**: every G-code is read back (temperatures, flow, plate limits, heaters off at the end).
+- **Make**: the build step by step in 3D, up to assembly.
+- **Try**: see the part by day, by night or lit, in your spool colours.
+- **Scheduled start**: a print starts at the time you choose, only if the camera sees an empty plate.
+- **Shorts**: a vertical video built from a print, with an optional voice-over.
 
 ## Quick start
 
