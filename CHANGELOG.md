@@ -18,6 +18,26 @@ Les versions suivent la [Semantic Versioning](https://semver.org/) : `MAJOR.MINO
 ## 🚀 [Unreleased]
 
 ### ✨ Ajouté
+- **Tranchage IA** : l'atelier mesure la pièce, la montre à l'IA (deux images, Mistral), corrige sa proposition d'après les mesures, tranche plusieurs réglages pour de vrai et garde le meilleur. Sans IA, les règles de l'atelier font le même travail.
+- **Contrôle CC2** : chaque G-code est relu avant l'impression (plateau et buse à la bonne température, débit limité, avance de pression, nivellement, limites du plateau, réglages CANVAS, arrêt des chauffes).
+- **Fabriquer** : la fabrication étape par étape en 3D (matériel, impression couche par couche, décollage, assemblage des pièces), avec les actions de chaque étape, les étapes faites cochées et chaque pièce téléchargeable en STL.
+- **Éditeur** (fenêtre 3D) : une pièce créée sur mesure se rouvre avec ses réglages, l'aperçu suit les curseurs et chaque enregistrement fait une nouvelle version (`recettes.py`) ; pour tout modèle, taille, vue en coupe et pièces écartées.
+- **Essayer** (fenêtre 3D) : lumière du jour ou de nuit, lampe dedans ou derrière (calculée d'après l'épaisseur de plastique), couleurs des bobines chargées, objet repère pour la taille, photo personnelle en décor.
+- Nouvelle interface : tableau de bord autour de la caméra, bandeau aux couleurs des bobines chargées, outils 3D nommés, réglages en trois étapes, quatre thèmes, textes anglais complétés.
+
+### 🛡️ Stabilité
+- Mémoire rendue au système après chaque gros modèle ou G-code (`sante.py`) ; un même G-code n'est plus lu deux fois ; deux tranchages à la fois au plus.
+- Un fichier de suivi abîmé (stock, bibliothèque, file, entretien) est mis de côté au lieu d'être écrasé ; vignettes et modèles sont écrits en une fois.
+- Service : relance automatique si l'atelier se fige, essais de plus en plus espacés si le port est pris, avec un message clair.
+- Un problème de l'atelier n'est plus annoncé comme « Imprimante muette », et une erreur du serveur n'affiche plus « Prête ».
+
+### 🐛 Corrigé (tranchage)
+- Plateau laissé froid pour une matière non prévue sur le plateau choisi : refusé, avec les plateaux possibles.
+- Pièce multicolore large refusée faute de place pour la tour d'essuyage ; modèles colorés aux sommets dédoublés refusés par OrcaSlicer (-100).
+- TPU mélangé à une autre matière et températures incompatibles : messages clairs, en français.
+- Usage « Détaillé » : 3 parois, comme le profil Elegoo.
+
+### ✨ Ajouté (outillage)
 - Ajout des outils de linting : ruff, mypy, black, isort
 - Configuration CI/CD améliorée avec linting automatisé
 - Fichiers de configuration : `.ruff.toml`, `.mypy.ini`, `.pre-commit-config.yaml`

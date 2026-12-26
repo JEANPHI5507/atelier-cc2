@@ -40,6 +40,7 @@ def photos_dir():
 KEEP = 200
 POLL_S = 5.0
 LOST_AFTER_S = 60.0  # a print we cannot see for this long is worth telling
+PRINTING = 13  # print_status while it really prints (after heating and levelling)
 IDLE = {
     0,
     8,
@@ -71,6 +72,8 @@ KINDS = {
     "rate": ("bad", "Raté détecté : impression mise en pause"),
     "sauvegarde": ("warn", "Sauvegarde en retard"),
     "menage": ("info", "Anciens G-code effacés"),
+    "programme_lance": ("ok", "Impression programmée lancée"),
+    "programme_refus": ("bad", "Impression programmée non lancée"),
 }
 SURVEILLANCE = {"ia": True, "pause_auto": False, "sensibilite": 1.0, "timelapse": True}
 AI_EVERY_S = 10.0  # one analysed frame every 10 s, like Obico
@@ -244,6 +247,27 @@ class TermHandler(logging.Handler):
             )
 
 
+_taches: set[asyncio.Task[Any]] = set()
+
+
+def _fond(coro: Any) -> None:
+    """Runs ``coro`` in the background. Kept until its end (Python may drop a task nobody holds, and with it the
+    timelapse of a finished print) and its failure is written down instead of lost."""
+    try:
+        t = asyncio.get_running_loop().create_task(coro)
+    except RuntimeError:  # no event loop (CLI, tests)
+        coro.close()
+        return
+    _taches.add(t)
+
+    def fini(t: asyncio.Task[Any]) -> None:
+        _taches.discard(t)
+        if not t.cancelled() and t.exception():
+            log.error("tâche de fond : %r", t.exception())
+
+    t.add_done_callback(fini)
+
+
 class Watcher:
     def __init__(
         self,
@@ -275,6 +299,8 @@ class Watcher:
         self.cam_warned = False
         self.ticks = 0
         self.rec: gallery.Recorder | None = None  # gallery entry of the print in progress
+        self._vit_t: float | None = None  # last reading counted in the print's time at each speed
+        self._vit_save = 0.0
         self.pred = vision.Prediction()
         self.layer: int | None = None
         self.last_ai = self.last_suspect = 0.0
@@ -326,7 +352,7 @@ class Watcher:
         self.say(title + (f" : {detail}" if detail else ""), level if level != "info" else "alerte")
         if level != "info":
             with contextlib.suppress(RuntimeError):  # no event loop (CLI, tests): no phone push
-                asyncio.get_running_loop().create_task(self._ntfy(ev))
+                _fond(self._ntfy(ev))
         return ev
 
     async def _ntfy(self, ev: dict[str, Any]) -> None:
@@ -401,6 +427,7 @@ class Watcher:
         pct = pi.get("PrintSpeedPct")
         if changed("speed", pct) and pct:
             self.say(f"Vitesse : {pct} %")
+        self._mesure_vitesse(ps, pct)
         for k, label in FANS.items():
             v = round((raw.get("CurrentFanSpeed") or {}).get(k, 0) * 100 / 255)
             old = seen.get(k)
@@ -552,7 +579,7 @@ class Watcher:
                 # the real CC2 goes from ~97 % straight to idle, without the "completed" state: ask its history
                 rec, self.rec = self.rec, None
                 with contextlib.suppress(RuntimeError):
-                    asyncio.get_running_loop().create_task(
+                    _fond(
                         self._settle(name, took, self.progress, self.started, rec)
                     )
             else:
@@ -598,7 +625,7 @@ class Watcher:
         self.cooling = {"name": name, "since": time.time(), **({"bilan": rec.id} if rec else {})}
         if self.snapshot:
             with contextlib.suppress(RuntimeError):
-                asyncio.get_running_loop().create_task(self._photo(ev))
+                _fond(self._photo(ev))
         self._account(name, 1.0, ev["id"])
         self._warm_review(name)
         self._close("terminee", ev, rec, 100)
@@ -672,13 +699,13 @@ class Watcher:
         )  # listed now: a print opened later is not one of them
         if ids:
             with contextlib.suppress(RuntimeError):
-                asyncio.get_running_loop().create_task(asyncio.to_thread(gallery.close_stale, ids))
+                _fond(asyncio.to_thread(gallery.close_stale, ids))
 
     def _open(self, filename: str, resume: bool = False) -> None:
         from . import gallery
 
         self.pred.new_print()
-        self.layer, self.ai_paused = None, False
+        self.layer, self.ai_paused, self._vit_t = None, False, None
         self.codes, self.cam_fail, self.cam_same, self.cam_last, self.cam_warned = (
             set(),
             0,
@@ -686,11 +713,14 @@ class Watcher:
             None,
             False,
         )
+        from . import programme
+
         cfg = surveillance()
-        if self.light and (cfg["ia"] or cfg["timelapse"]):
+        nuit = programme.lumiere_eteinte(filename)  # « Lancer à… » with the light off: leave it off
+        if self.light and (cfg["ia"] or cfg["timelapse"]) and not nuit:
             # the camera needs light; owners also report the CC2's own AI erroring when the light goes off
             with contextlib.suppress(RuntimeError):
-                asyncio.get_running_loop().create_task(self._light_on())
+                _fond(self._light_on())
         try:
             self.rec = (gallery.Recorder.resume if resume else gallery.Recorder)(
                 filename or "impression"
@@ -698,6 +728,21 @@ class Watcher:
         except OSError as e:
             log.warning("galerie: %s", e)
             self.rec = None
+
+    def _mesure_vitesse(self, ps: int, pct: Any) -> None:
+        """Seconds of the print at each speed (100, 50...) in its gallery entry: silent prints get their own range."""
+        now = time.monotonic()
+        last, self._vit_t = self._vit_t, now
+        if self.rec is None or ps != PRINTING or not pct or last is None or now - last > 120:
+            return  # not printing, or a gap (restart, lost link): not counted
+        v = self.rec.meta.setdefault("vitesse_s", {})
+        k = str(int(pct))
+        nouveau = k not in v
+        v[k] = round(v.get(k, 0) + now - last, 1)
+        if nouveau or now - self._vit_save > 300:
+            self._vit_save = now
+            with contextlib.suppress(OSError):
+                self.rec.save()
 
     async def _light_on(self) -> None:
         with contextlib.suppress(Exception):
@@ -744,7 +789,7 @@ class Watcher:
         if rec is None:
             return
         with contextlib.suppress(RuntimeError):
-            asyncio.get_running_loop().create_task(self._finish(rec, issue, ev, progress))
+            _fond(self._finish(rec, issue, ev, progress))
 
     async def _finish(self, rec: Any, issue: str, ev: dict[str, Any], progress: int) -> None:
         from . import stock
@@ -911,8 +956,9 @@ class Watcher:
     async def run(self) -> None:
         while True:
             try:
+                heard = False
                 st = await asyncio.wait_for(self.status(), timeout=15)
-                self.last_seen = time.time()
+                heard, self.last_seen = True, time.time()
                 if self.lost:
                     self.lost = False
                     self.emit("retrouvee")
@@ -940,6 +986,11 @@ class Watcher:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
+                if heard:  # the printer answers: the trouble is ours (disk full, camera...), do not blame it
+                    log.exception("suivi de l'impression")
+                    self.ticks += 1
+                    await asyncio.sleep(POLL_S)
+                    continue
                 msg = f"Imprimante muette : {type(e).__name__} {e}".strip()
                 if not self.term or self.term[-1]["text"] != msg:
                     self.say(msg, "warn")

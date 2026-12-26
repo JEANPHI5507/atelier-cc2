@@ -49,6 +49,12 @@ class Recorder:
                 "issue": "en cours",
                 "alertes": [],
             }
+            from . import durees
+
+            # the estimate as sliced: the G-code may be gone when the real time is compared to it
+            estim = durees.estimation(filename)
+            if estim:
+                meta["estim_s"] = estim
         self.id = meta["id"]
         self.dir = root() / self.id
         (self.dir / "frames").mkdir(parents=True, exist_ok=True)
@@ -96,6 +102,9 @@ class Recorder:
         self.meta.update(issue=issue, fin=int(time.time()))
         self.meta.update(facts)
         self.meta["duree_s"] = self.meta["fin"] - self.meta["debut"]
+        from . import durees
+
+        durees.oublier()  # one more print to learn the real times from
         frames = self.dir / "frames"
         ffmpeg = shutil.which("ffmpeg")
         if self.frames >= 8 and ffmpeg:

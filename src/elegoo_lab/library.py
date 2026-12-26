@@ -39,10 +39,7 @@ def _thumbs() -> Path:
 
 
 def load_index() -> dict[str, dict[str, Any]]:
-    try:
-        return json.loads(_index_file().read_text())  # type: ignore[no-any-return]
-    except (OSError, ValueError):
-        return {}
+    return config.read_json(_index_file(), {})  # type: ignore[no-any-return]
 
 
 def _save_index(idx: dict[str, Any]) -> None:
@@ -186,7 +183,7 @@ def thumbnail(name: str) -> bytes | None:
     rgb = np.array([colors._rgb(slot_hex[int(s) - 1]) for s in slots]) if slot_hex else np.full((len(f), 3), 190.0)  # type: ignore[arg-type]
     png = th.render(v, f, rgb, size=144)  # type: ignore[arg-type]
     _thumbs().mkdir(exist_ok=True)
-    cache.write_bytes(png)
+    config.write_atomic(cache, png)
     return png
 
 

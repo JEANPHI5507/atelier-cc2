@@ -17,6 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Atelier CC2">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/studio.css">
 <link rel="stylesheet" href="css/shell.css">
 </head>
 <body data-tab="lab">
@@ -59,12 +60,21 @@
   <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 13h10v7H7z"/></symbol>
   <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3 3 3-3 3 3"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-ia" viewBox="0 0 24 24"><path d="M11 3.5 13 9l5.5 2-5.5 2-2 5.5L9 13l-5.5-2L9 9l2-5.5Z"/><path d="M18.5 16.5v4m-2-2h4"/></symbol>
+  <symbol id="i-over" viewBox="0 0 24 24"><path d="M8 20V9h12V5H4v4h4"/><path d="M13 13v1m0 3v1m4-5v1m0 3v1"/></symbol>
+  <symbol id="i-dims" viewBox="0 0 24 24"><path d="M4 5v14M20 5v14M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3"/></symbol>
+  <symbol id="i-cible" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2.5v5m0 9v5M2.5 12h5m9 0h5"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M19.5 4.5 11 13l-2-2 8.500-8.500a1.4 1.4 0 0 1 2 2Z"/><path d="M8 13c-2 0-3 1.300-3 3 0 1.500-.7 2.500-2 3 1.500 1 6.500 1 7-3 .1-1.600-.7-3-2-3Z"/></symbol>
+  <symbol id="i-pillar" viewBox="0 0 24 24"><path d="M4 7h16M7 7v13M12 7v13M17 7v13M5 20h14M6 4h12"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
 </svg>
 
+<div class="ribbon" id="ribbon" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="shell">
 <aside class="sidenav" id="sidenav">
-  <div class="brand"><div class="logo"><svg class="i"><use href="#i-layers"/></svg></div><span>Atelier CC2</span></div>
+  <div class="brand"><div class="logo"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15.500" width="18" height="4" rx="1"/><rect x="5" y="10" width="14" height="4" rx="1"/><rect x="7.500" y="4.500" width="9" height="4" rx="1"/></svg></div><span>Atelier CC2</span></div>
   <nav class="navlist" aria-label="Sections">
     <button id="t-dash" class="nav-i on"><svg class="i"><use href="#i-dash"/></svg><span>Tableau de bord</span></button>
     <button id="t-lab" class="nav-i"><svg class="i"><use href="#i-cube"/></svg><span>Atelier</span></button>
@@ -82,95 +92,68 @@
       <button class="btn ghost sf-chip" id="lang" title="Langue · Language" translate="no" onclick="I18N.set(I18N.lang === 'en' ? 'fr' : 'en')"><b id="lang-t">EN</b></button>
 <script>document.getElementById('lang-t').textContent = I18N.lang === 'en' ? 'FR' : 'EN';</script>
     </div>
-    <div class="themes" role="radiogroup" aria-label="Thème"><button data-theme-pick="noir" title="Noir" style="background:#000;border-color:#48484a"></button><button data-theme-pick="ardoise" title="Ardoise" style="background:#465060"></button><button data-theme-pick="sauge" title="Sauge" style="background:#4a5751"></button><button data-theme-pick="sable" title="Sable" style="background:#dad0c0"></button><button data-theme-pick="auto" title="Auto (système)" style="background:linear-gradient(90deg,#000 50%,#dad0c0 50%);border-color:#48484a"></button></div>
+    <div class="themes" role="radiogroup" aria-label="Thème"><button data-theme-pick="noir" title="Noir" style="background:#000;border-color:#48484a"></button><button data-theme-pick="ardoise" title="Ardoise" style="background:#3b4a5e"></button><button data-theme-pick="sauge" title="Sauge" style="background:#3f5a4c"></button><button data-theme-pick="sable" title="Sable" style="background:#f4f3f1"></button><button data-theme-pick="auto" title="Auto (système)" style="background:linear-gradient(90deg,#000 50%,#f4f3f1 50%);border-color:#48484a"></button></div>
   </div>
 </aside>
 
 <div class="column">
 <header>
-  <div class="brand m-brand"><div class="logo"><svg class="i"><use href="#i-layers"/></svg></div></div>
+  <div class="brand m-brand"><div class="logo"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15.500" width="18" height="4" rx="1"/><rect x="5" y="10" width="14" height="4" rx="1"/><rect x="7.500" y="4.500" width="9" height="4" rx="1"/></svg></div></div>
   <h1 class="page-title" id="page-title">Atelier</h1>
+  <button id="live" type="button" title="Suivre l'impression">
+    <span class="pill" id="printer"><span class="led"></span><span id="printer-txt">Connexion…</span><span id="printer-temp"></span></span>
+    <span class="live-bar" id="live-bar" hidden><i></i></span>
+    <span class="live-left" id="live-left"></span>
+    <span class="live-sp" id="live-sp" title="Bobines du CANVAS"><i></i><i></i><i></i><i></i></span>
+  </button>
   <div class="grow"></div>
-  <button class="btn ghost" id="ai-open" data-cap="IA" title="Générer un modèle avec l'IA"><svg class="i"><use href="#i-spark"/></svg><span>Générer avec l'IA</span></button>
+  <button class="btn ghost" id="ai-open" hidden data-cap="IA" title="Générer un modèle avec l'IA"><svg class="i"><use href="#i-spark"/></svg><span>Générer avec l'IA</span></button>
   <button class="btn primary" id="install" hidden title="Installer l'atelier comme une appli"><svg class="i"><use href="#i-download"/></svg><span>Installer l'appli</span></button>
-  <span class="pill" id="printer" title="État de l'imprimante"><span class="led"></span><span id="printer-txt">Connexion…</span><span id="printer-temp"></span></span>
   <button class="btn ghost bell" id="ev-open" data-cap="Alertes" title="Suivi des impressions et alertes" aria-label="Alertes"><svg class="i"><use href="#i-bell"/></svg><b id="ev-badge" hidden></b></button>
   <button class="btn ghost" id="more-open" data-cap="Plus" title="Affichage, langue, aide" aria-label="Plus" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
 </header>
 
 <main>
   <section id="dash" hidden>
-        <div class="hello card">
-          <div>
-            <h1>Bonjour 👋</h1>
-            <p class="note"><b id="hello-name">…</b> — <b id="hello-pct">0 %</b> · <b id="hello-eta">au repos</b></p>
-          </div>
-          <div class="ring-wrap">
-            <svg class="ring" viewBox="0 0 72 72" aria-hidden="true">
-              <circle class="ring-bg" cx="36" cy="36" r="30"/>
-              <circle class="ring-fg" id="ring-fg" cx="36" cy="36" r="30" pathLength="100"/>
-            </svg>
-            <b id="ring-txt">72%</b>
-          </div>
-        </div>
+    <article class="hero idle" id="hero">
+      <img id="cam-img" alt="Caméra de l'imprimante" hidden>
+      <div class="hero-msg" id="cam-msg">Connexion à la caméra…</div>
+      <div class="hero-top"><span class="pill ok" id="ia-pill">IA prête</span><span class="grow"></span>
+        <button class="btn" id="q-pause" data-dctl title="Mettre en pause" hidden><svg class="i"><use href="#i-pause"/></svg><span>Pause</span></button>
+        <button class="btn danger" id="q-stop" data-dctl title="Arrêter l'impression" hidden><svg class="i"><use href="#i-stop"/></svg><span>Arrêter</span></button></div>
+      <div class="hero-now">
+        <div class="hero-t"><div><b id="hello-name">…</b><span class="note" id="hello-eta">au repos</span></div>
+          <b class="hero-pct" id="hello-pct">0 %</b></div>
+        <div class="hero-bar"><i id="hero-fg"></i></div>
+        <dl class="hero-kv" id="hero-kv">
+          <div><dt>Couche</dt><dd id="hero-layer">–</dd></div><div><dt>Temps restant</dt><dd id="hero-left">–</dd></div>
+          <div><dt>Fin prévue</dt><dd id="hero-end">–</dd></div><div><dt>Couleur en cours</dt><dd id="hero-col">–</dd></div></dl>
+        <button class="btn primary" id="hero-go" hidden><svg class="i"><use href="#i-cube"/></svg>Préparer une impression</button>
+      </div>
+    </article>
 
-        <div class="kpis">
-          <article class="card kpi">
-            <div class="kpi-h"><svg class="i"><use href="#i-bolt"/></svg>Buse</div>
-            <b class="kpi-v"><span id="t-noz">–</span><small id="t-noz-t">/ –</small></b>
-            <div class="bar"><i id="b-noz" style="width:0%"></i></div>
-            <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline pathLength="100" points="0,15 9,13 18,14 27,10 36,11 45,8 54,9 63,6 72,7 81,5 90,6 100,4"/></svg>
-          </article>
-          <article class="card kpi">
-            <div class="kpi-h"><svg class="i"><use href="#i-print"/></svg>Plateau</div>
-            <b class="kpi-v"><span id="t-bed">–</span><small id="t-bed-t">/ –</small></b>
-            <div class="bar"><i id="b-bed" class="ok" style="width:0%"></i></div>
-          </article>
-          <article class="card kpi">
-            <div class="kpi-h"><svg class="i"><use href="#i-spool"/></svg>CANVAS</div>
-            <div class="spools">
-              <button class="spool" title="Bobine 1"><svg viewBox="0 0 34 34"><circle class="rim" cx="17" cy="17" r="14"/><circle class="fill" cx="17" cy="17" r="10" fill="#E9E9E7" style="opacity:.82"/><circle class="hub" cx="17" cy="17" r="3"/></svg><small>82%</small></button>
-              <button class="spool" title="Bobine 2"><svg viewBox="0 0 34 34"><circle class="rim" cx="17" cy="17" r="14"/><circle class="fill" cx="17" cy="17" r="10" fill="#F2A900" style="opacity:.64"/><circle class="hub" cx="17" cy="17" r="3"/></svg><small>64%</small></button>
-              <button class="spool" title="Bobine 3"><svg viewBox="0 0 34 34"><circle class="rim" cx="17" cy="17" r="14"/><circle class="fill" cx="17" cy="17" r="10" fill="#D22630" style="opacity:.31"/><circle class="hub" cx="17" cy="17" r="3"/></svg><small>31%</small></button>
-              <button class="spool" title="Bobine 4"><svg viewBox="0 0 34 34"><circle class="rim empty" cx="17" cy="17" r="14"/><circle class="fill" cx="17" cy="17" r="10" fill="#008755" style="opacity:.12"/><circle class="hub" cx="17" cy="17" r="3"/></svg><small>0%</small></button>
-            </div>
-          </article>
-          <article class="card kpi">
-            <div class="kpi-h"><svg class="i"><use href="#i-clock"/></svg>File d'attente</div>
-            <b class="kpi-v"><span id="q-count">0</span><span class="kpi-s">fichiers</span></b>
-            <p class="note" id="dq-next">File vide</p>
-          </article>
-        </div>
+    <div class="kpis">
+      <article class="card kpi k-spools"><div class="kpi-h">Bobines</div><div class="spools" id="d-spools"></div></article>
+      <article class="card kpi k-temps"><div class="kpi-h">Températures</div>
+        <div class="d-temps">
+          <div><span>Buse</span><b><span id="t-noz">–</span><small id="t-noz-t"></small></b><div class="bar"><i id="b-noz"></i></div></div>
+          <div><span>Plateau</span><b><span id="t-bed">–</span><small id="t-bed-t"></small></b><div class="bar"><i id="b-bed"></i></div></div>
+          <div><span>Caisson</span><b><span id="t-cha">–</span><small id="t-cha-t"></small></b><div class="bar"><i id="b-cha"></i></div></div>
+        </div></article>
+    </div>
 
-        <div class="grid">
-          <article class="card view3d">
-            <div class="card-h">Vue 3D <span class="pill">plateau 256 × 256</span><span class="grow"></span>
-              <button class="mini" id="v-rot" title="Pivoter / arrêter la rotation"><svg class="i"><use href="#i-box"/></svg></button>
-              <button class="mini" id="v-fit" title="Recadrer"><svg class="i"><use href="#i-search"/></svg></button>
-            </div>
-            <div class="plate" id="dplate">
-              <div id="view3d" aria-label="Vue 3D du modèle"></div>
-              <span class="plate-tag" id="plate-tag">CC2 · plateau 256 × 256</span>
-            </div>
-          </article>
-
-          <article class="card dcam">
-            <div class="card-h"><svg class="i"><use href="#i-cam"/></svg>Caméra <span class="rec"></span><span class="pill ok" id="ia-pill">IA prête</span></div>
-            <div class="cam-view"><img id="cam-img" alt="Caméra de l'imprimante" style="width:100%;height:100%;object-fit:cover"><div class="scan"></div><span class="cam-tag">En direct</span></div>
-          </article>
-
-          <article class="card queue">
-            <div class="card-h">File d'impression <span class="grow"></span><button class="mini" id="q-pause" title="Mettre en pause"><svg class="i"><use href="#i-pause"/></svg></button>
-              <button class="mini" id="q-stop" title="Arrêter l'impression" style="color:#e5484d">✕</button></div>
-            <ul class="qlist" id="qlist"></ul>
-          </article>
-
-          <article class="card feed">
-            <div class="card-h">Activité récente</div>
-            <ul class="flist" id="flist"></ul>
-          </article>
-        </div>
-      </section>
+    <div class="grid">
+      <article class="card view3d">
+        <div class="card-h"><h3>Vue 3D</h3><span class="plate-tag" id="plate-tag"></span><span class="grow"></span>
+          <button class="mini" id="v-rot" title="Pivoter / arrêter la rotation" aria-label="Pivoter / arrêter la rotation"><svg class="i"><use href="#i-play"/></svg></button>
+          <button class="mini" id="v-fit" title="Recadrer" aria-label="Recadrer"><svg class="i"><use href="#i-fit"/></svg></button></div>
+        <div class="plate" id="dplate"><div id="view3d" aria-label="Vue 3D du modèle"></div></div>
+      </article>
+      <article class="card queue"><div class="card-h"><h3>File d'impression</h3><span class="grow"></span><b class="count" id="q-count">0</b></div>
+        <ul class="qlist" id="qlist"></ul></article>
+      <article class="card feed"><div class="card-h"><h3>Activité récente</h3></div><ul class="flist" id="flist"></ul></article>
+    </div>
+  </section>
   <div id="firmware-warning" class="fw-warning" hidden>
     <svg class="i" style="color:var(--error)"><use href="#i-x"/></svg>
     <span id="fw-message"></span>
@@ -179,9 +162,9 @@
   </div>
   <section id="lab" hidden>
     <aside class="lib">
-      <div class="lib-head"><h2>Bibliothèque</h2><div style="display:flex;gap:2px"><button class="btn ghost" id="ia-open" title="Demander à l'assistant : créer une pièce, d'après une photo ou une description">✦ Assistant</button><button class="btn ghost" id="make-open" title="Créer une pièce sur mesure (boîte, étiquette, crochet…)"><svg class="i"><use href="#i-plus"/></svg>Créer</button><button class="btn ghost" id="asm-open" title="Assembler plusieurs pièces, une couleur chacune"><svg class="i"><use href="#i-puzzle"/></svg>Assembler</button></div></div>
+      <div class="lib-head"><h2>Bibliothèque</h2><div class="lib-new"><button class="btn ghost" id="ia-open" title="Demander à l'assistant : créer une pièce, d'après une photo ou une description"><svg class="i"><use href="#i-ia"/></svg>Assistant</button><button class="btn ghost" id="make-open" title="Créer une pièce sur mesure (boîte, étiquette, crochet…)"><svg class="i"><use href="#i-plus"/></svg>Créer</button><button class="btn ghost" id="asm-open" title="Assembler plusieurs pièces, une couleur chacune"><svg class="i"><use href="#i-puzzle"/></svg>Assembler</button></div></div>
       <div class="lib-add">
-      <label class="drop" id="drop"><svg class="i"><use href="#i-upload"/></svg><br><b class="d-desk">Déposer des fichiers</b><span class="d-desk"> ou cliquer</span><b class="d-touch">Ajouter un fichier</b><br><span class="d-fmt">STL · 3MF · STEP · OBJ · GLB · PLY · ZIP · G-code</span>
+      <label class="drop" id="drop"><svg class="i"><use href="#i-upload"/></svg><b class="d-desk">Déposer des fichiers</b><span class="d-desk"> ou cliquer</span><b class="d-touch">Ajouter un fichier</b><span class="d-fmt">STL · 3MF · STEP · OBJ · GLB · PLY · ZIP · G-code</span>
         <input id="up" type="file" accept=".stl,.3mf,.glb,.gltf,.obj,.gcode,.ply,.off,.dae,.step,.stp,.zip" hidden multiple></label>
       <button class="btn ghost link-open" id="link-open" type="button"><svg class="i"><use href="#i-download"/></svg><span class="d-desk">Importer depuis un lien</span><span class="d-touch">Lien</span></button>
       </div>
@@ -203,26 +186,27 @@
     <div class="stage" id="stage">
       <button class="btn primary mnext" id="mnext" hidden><svg class="i"><use href="#i-send"/></svg>Préparer l'impression</button>
       <div class="hint" id="hint"><div><div class="big">Choisis un modèle dans la bibliothèque</div>Glisser pour tourner · molette pour zoomer</div></div>
-      <div class="chips" id="chips"></div>
       <div class="vtools" id="vtools" hidden role="toolbar" aria-label="Vue 3D">
-        <button data-cam="iso" title="Vue 3D"><svg class="i"><use href="#i-cube"/></svg></button>
-        <button data-cam="face" title="De face">Face</button>
-        <button data-cam="top" title="De dessus">Dessus</button>
-        <button data-cam="side" title="De côté">Côté</button>
-        <button data-cam="plate" title="Tout le plateau">Plateau</button>
-        <span class="vsep"></span>
-        <button data-vt="over" title="Montrer en rouge ce qui aura besoin de supports">Surplombs</button>
-        <button data-vt="dims" title="Afficher les dimensions">Cotes</button>
-        <button data-vt="cible" title="Clique sur la vue 3D l'endroit précis à confier à l'assistant (le marqueur suit la pièce, l'assistant reçoit les coordonnées)">Cibler</button>
-        <button data-vt="mesure" title="Touche deux points du modèle : la distance entre eux s'affiche en mm (réelle, même si la pièce pivote). Un nouveau clic recommence." aria-label="Mesurer"><svg class="i"><use href="#i-regle"/></svg></button>
-        <button data-vt="paint" title="Retoucher les couleurs au pinceau">Pinceau</button>
-        <button data-vt="marks" title="Peindre où mettre des supports (ou jamais), et où placer la couture">Supports</button>
-        <button data-vt="move" title="Glisser chaque pièce sur le plateau pour la déplacer" hidden>Déplacer</button>
-        <button data-vt="regroup" title="Remet les pièces à leur place et à leur taille d'origine" hidden>Regrouper</button>
-        <button data-vt="add" title="Ajouter une autre pièce de la bibliothèque sur ce plateau" hidden>+ Pièce</button>
-        <span class="vsep"></span>
-        <button data-vt="fit" title="Recentrer"><svg class="i"><use href="#i-fit"/></svg></button>
-        <button data-vt="full" title="Plein écran"><svg class="i"><use href="#i-full"/></svg></button>
+        <div class="vt-cam">
+          <button data-cam="iso" title="Vue 3D"><svg class="i"><use href="#i-cube"/></svg></button>
+          <button data-cam="face" title="De face">Face</button>
+          <button data-cam="top" title="De dessus">Dessus</button>
+          <button data-cam="side" title="De côté">Côté</button>
+          <button data-cam="plate" title="Tout le plateau">Plateau</button>
+          <button data-vt="fit" title="Recentrer"><svg class="i"><use href="#i-fit"/></svg></button>
+          <button data-vt="full" title="Plein écran"><svg class="i"><use href="#i-full"/></svg></button>
+        </div>
+        <div class="vt-tools">
+          <button data-vt="over" title="Montrer en rouge ce qui aura besoin de supports"><svg class="i"><use href="#i-over"/></svg><span>Surplombs</span></button>
+          <button data-vt="dims" title="Afficher les dimensions"><svg class="i"><use href="#i-dims"/></svg><span>Cotes</span></button>
+          <button data-vt="mesure" title="Touche deux points du modèle : la distance entre eux s'affiche en mm (réelle, même si la pièce pivote). Un nouveau clic recommence."><svg class="i"><use href="#i-regle"/></svg><span>Mesurer</span></button>
+          <button data-vt="paint" title="Retoucher les couleurs au pinceau"><svg class="i"><use href="#i-brush"/></svg><span>Pinceau</span></button>
+          <button data-vt="marks" title="Peindre où mettre des supports (ou jamais), et où placer la couture"><svg class="i"><use href="#i-pillar"/></svg><span>Supports</span></button>
+          <button data-vt="cible" title="Clique sur la vue 3D l'endroit précis à confier à l'assistant (le marqueur suit la pièce, l'assistant reçoit les coordonnées)"><svg class="i"><use href="#i-cible"/></svg><span>Cibler</span></button>
+          <button data-vt="move" title="Glisser chaque pièce sur le plateau pour la déplacer" hidden><svg class="i"><use href="#i-move"/></svg><span>Déplacer</span></button>
+          <button data-vt="regroup" title="Remet les pièces à leur place et à leur taille d'origine" hidden><svg class="i"><use href="#i-undo"/></svg><span>Regrouper</span></button>
+          <button data-vt="add" title="Ajouter une autre pièce de la bibliothèque sur ce plateau" hidden><svg class="i"><use href="#i-plus"/></svg><span>Ajouter</span></button>
+        </div>
       </div>
       <div class="vdims" id="vdims" hidden></div>
       <div class="vmeas" id="vmeas" hidden></div>
@@ -244,6 +228,8 @@
         <div class="pb-hint"><span class="d-desk">Clic gauche : peindre · clic droit : tourner · molette : zoom</span><span class="d-touch">Un doigt : peindre · deux doigts : tourner et zoomer</span></div>
       </div>
       <div class="seg viewtabs" id="viewtabs" hidden><button data-view="model" class="on">Modèle</button><button data-view="paths">Tranchage</button></div>
+      <div class="dock" id="dock">
+      <div class="chips" id="chips"></div>
       <div class="layerbar" id="layerbar" hidden>
         <span class="lv" id="lv">Couche –</span>
         <span class="lsteps"><button class="btn ghost" id="lplay" aria-label="Lire couche par couche" title="Lire couche par couche"><svg class="i"><use href="#i-play"/></svg></button><button class="btn ghost" data-lstep="-1" aria-label="Couche précédente">−</button><button class="btn ghost" data-lstep="1" aria-label="Couche suivante">+</button></span>
@@ -254,7 +240,7 @@
         <label title="Seulement la couche choisie, vue de dessus"><input type="checkbox" id="show-single">Couche seule</label>
       </div>
       <div class="sect" id="chat-sec" hidden>
-        <div class="sect-h"><span class="num">✦</span><h3>Assistant</h3><b class="grow"></b><button id="chat-fold" title="Replier ou déplier l'assistant" aria-label="Replier ou déplier l'assistant">▾</button></div>
+        <div class="sect-h"><svg class="i"><use href="#i-ia"/></svg><h3>Assistant</h3><b class="grow"></b><button id="chat-fold" title="Replier ou déplier l'assistant" aria-label="Replier ou déplier l'assistant">▾</button></div>
         <p class="note" id="chat-note">Demande avec tes mots : « perce un trou de 6 mm pour un aimant en haut », « mets-le à 80 mm de haut ». L'assistant agit lui-même sur le modèle ; avec Blender ouvert, il peut modéliser en vrai CAO. Le bouton « Cibler » pose une épingle : il recevra l'endroit exact avec ton message.</p>
         <div id="chat-log"></div>
         <div class="chat-sug" id="chat-sug">
@@ -262,7 +248,7 @@
           <button data-q="Fais-le 30 % plus grand">+ 30 %</button>
           <button data-q="Perce un trou de 6 mm en haut pour un aimant">Trou aimant</button>
           <button data-q="Tranche-le et annonce le temps et les grammes">Trancher</button>
-          <button data-wf title="Un plan pas à pas : fiche, pose, bobines, tranchage, lancement">🎯 Workflow guidé</button>
+          <button data-wf title="Un plan pas à pas : fiche, pose, bobines, tranchage, lancement">Workflow guidé</button>
         </div>
         <div id="chat-zone" hidden>
           <span id="chat-zone-txt"></span>
@@ -270,7 +256,8 @@
           <button id="chat-zone-x" title="Retirer la zone ciblée">✕</button>
         </div>
         <div class="chat-att" id="chat-att" hidden></div>
-        <div class="chat-row"><button class="btn ghost" id="chat-photo" type="button" title="Joindre une photo (objet ou dessin posé à plat)" aria-label="Joindre une photo">📷</button><input id="chat-photo-in" type="file" accept="image/jpeg,image/png,image/webp" hidden><input id="chat-in" type="text" placeholder="Ex. : perce un trou de 6 mm pour un aimant en haut" autocomplete="off"><button class="btn primary" id="chat-go">Envoyer</button></div>
+        <div class="chat-row"><button class="btn ghost" id="chat-photo" type="button" title="Joindre une photo (objet ou dessin posé à plat)" aria-label="Joindre une photo"><svg class="i"><use href="#i-camera"/></svg></button><input id="chat-photo-in" type="file" accept="image/jpeg,image/png,image/webp" hidden><input id="chat-in" type="text" placeholder="Ex. : perce un trou de 6 mm pour un aimant en haut" autocomplete="off"><button class="btn primary" id="chat-go">Envoyer</button></div>
+      </div>
       </div>
     </div>
 
@@ -280,19 +267,21 @@
       <div id="prep" hidden>
         <div class="panel-head"><div><div class="t" id="p-name"></div></div><button class="btn ghost" id="add-text" title="Ajouter un prénom ou un texte"><svg class="i"><use href="#i-text"/></svg></button><button class="btn ghost" id="add-shape" title="Percer un trou ou ajouter une forme"><svg class="i"><use href="#i-cube"/></svg></button><button class="btn ghost" data-ren title="Renommer"><svg class="i"><use href="#i-edit"/></svg></button><button class="btn ghost" data-del title="Supprimer"><svg class="i"><use href="#i-trash"/></svg></button></div>
         <div class="p-sub" id="p-sub"></div>
+        <div class="fab-open" role="group" aria-label="Vue 3D"><button class="btn" id="edit-open" type="button" title="Changer les dimensions, voir l'intérieur"><svg class="i"><use href="#i-regle"/></svg>Éditer</button><button class="btn" id="try-open" type="button" title="Voir l'objet en situation : lumière, couleurs, taille réelle, ta photo"><svg class="i"><use href="#i-sun"/></svg>Essayer</button><button class="btn" id="fab-open" type="button" title="Le matériel, les pièces à imprimer et l'assemblage, en 3D"><svg class="i"><use href="#i-puzzle"/></svg>Fabriquer</button></div>
+        <nav class="steps" id="steps" aria-label="Étapes"><button type="button" data-step="c" class="on">Couleurs</button><button type="button" data-step="r">Réglages</button><button type="button" data-step="i">Impression</button></nav>
         <div class="opt">
           <button class="btn primary block" id="opt-go"><svg class="i"><use href="#i-spark"/></svg>Optimiser pour la CC2</button>
           <p class="note" id="opt-hint">Répare, met à la bonne taille, choisit la meilleure face, puis supports, bordure et découpe si besoin.</p>
           <div id="opt-res"></div>
         </div>
-        <div class="sect">
+        <div class="sect" id="st-c">
           <div class="sect-h"><span class="num">1</span><h3>Couleurs</h3><button class="btn ghost" id="use-spools" style="margin-left:auto;height:30px;font-size:12.5px" title="Associer chaque couleur à la bobine chargée la plus proche dans le CANVAS">Bobines chargées</button></div>
           <p class="note" id="c-note"></p>
           <div id="c-match" class="note" hidden style="margin:-4px 0 10px"></div>
           <div id="c-list"></div>
           <div id="c-spools"></div>
         </div>
-        <div class="sect">
+        <div class="sect" id="st-r">
           <div class="sect-h"><span class="num">2</span><h3>Taille et réglages</h3></div>
           <div class="field"><label>À quoi sert la pièce ?</label><div class="seg wide usage" id="usage"></div>
             <p class="note" id="usage-hint" style="margin:6px 0 0"></p></div>
@@ -337,7 +326,7 @@
             <p class="note" style="margin:6px 0 0">L'imprimante s'arrête quand la pièce atteint cette hauteur, la buse se gare au-dessus du bac à déchets. Reprends depuis l'écran ou l'onglet Imprimante.</p></div>
           <div class="field"><label for="copies">Exemplaires sur le plateau</label><input id="copies" type="number" min="1" max="50" value="1"></div>
           <div class="field"><label for="quality">Qualité</label><select id="quality"></select></div>
-          <div class="field"><label for="infill">Remplissage <span id="inf-v">selon le profil</span></label><input id="infill" type="range" min="0" max="100" step="5" value="15"></div>
+          <div class="field"><label for="infill">Remplissage <span id="inf-v">selon le profil</span></label><input id="infill" type="range" min="0" max="100" step="1" value="15"></div>
           <details id="adv" class="advanced" style="margin-top:14px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">Réglages avancés <span id="adv-n" class="note"></span></summary>
             <p class="note" style="margin:10px 0">Vide = valeur du profil Centauri Carbon 2 (indiquée en gris).</p>
             <div id="adv-fields"></div>
@@ -345,7 +334,7 @@
           </details>
           <div class="field" id="mode-box" hidden style="margin:14px 0 0">
             <label>Multicolore</label>
-            <div class="seg wide" id="mode">
+            <div class="seg wide" id="print-mode">
               <button data-mode="economie" class="on">Économie</button><button data-mode="equilibre">Équilibré</button><button data-mode="qualite">Qualité</button><button data-mode="sans_purge">Sans purge</button>
             </div>
             <p class="note" id="mode-note" style="margin:6px 0 0"></p>
@@ -353,15 +342,16 @@
               <select id="simplify"><option value="non">Non : toutes les taches de couleur</option><option value="leger" selected>Léger : les taches invisibles (moins de 3 % d'une couche)</option><option value="fort">Fort : les petites zones aussi (moins de 10 % d'une couche)</option></select></div>
           </div>
         </div>
-        <div class="sect">
+        <div class="sect" id="st-i">
           <div class="sect-h"><span class="num">3</span><h3>Trancher et imprimer</h3></div>
-          <div class="advice" id="advice" hidden></div>
           <div class="advice" id="ia-note" hidden></div>
+          <div class="advice" id="advice" hidden></div>
           <div id="result"></div>
         </div>
         <div class="prep-foot">
-          <div class="switch" style="margin-bottom:8px"><label for="ia-tranche">L'IA tranche : elle lit la pièce et règle qualité, remplissage, supports (et te dit pourquoi)</label><input id="ia-tranche" type="checkbox"></div>
-          <button class="btn primary block" id="go"><svg class="i"><use href="#i-layers"/></svg>Trancher</button>
+          <div class="go-row"><button class="btn primary" id="go"><svg class="i"><use href="#i-layers"/></svg>Trancher</button>
+          <button class="btn" id="go-ia" title="Mesure la pièce, la fait regarder par l'IA, essaie plusieurs réglages pour de vrai et garde le meilleur"><svg class="i"><use href="#i-ia"/></svg>Tranchage IA</button></div>
+          <p class="note" id="go-ia-note">Le tranchage IA envoie deux images de la pièce à Mistral.</p>
         </div>
       </div>
 
@@ -378,7 +368,7 @@
   </section>
   <section id="start" hidden>
     <div class="st">
-      <div><h1>Le jour où l'imprimante arrive</h1><p class="lead">Quatre étapes, dans l'ordre. Compte une heure, impressions de test comprises.</p></div>
+      <div><h1>Le jour où l'imprimante arrive</h1><p class="lead">Cinq étapes, dans l'ordre. Compte une heure, impressions de test comprises.</p></div>
       <div class="card">
         <div class="step-h" id="s1-h"><span class="num">1</span><h2>Connecter l'imprimante</h2></div>
         <ol class="howto">
@@ -436,6 +426,11 @@
     <div class="pv">
       <div class="banner" id="pv-ro" hidden>Lecture seule : relance avec <code>cc2 --control dash</code> pour piloter l'imprimante.</div>
       <div class="col c1">
+        <div class="card">
+          <div class="card-h"><h3>Caméra</h3><div style="display:flex;gap:14px;align-items:center"><div class="switch" style="gap:8px"><label for="pv-light" style="font-size:12.5px;color:var(--dim)">Lumière</label><input id="pv-light" type="checkbox" data-ctl></div><a class="btn ghost" href="/snapshot" target="_blank" rel="noopener"><svg class="i"><use href="#i-camera"/></svg>Photo</a></div></div>
+          <div class="cam" id="pv-cam"><div id="pv-cam-msg">Connexion à la caméra…</div>
+            <button class="btn cam-light" id="pv-cam-light" data-ctl hidden><svg class="i"><use href="#i-spark"/></svg>Lumière éteinte · Allumer</button></div>
+        </div>
         <div class="card idle" id="pv-job">
           <div class="card-h"><h3>Impression</h3><div style="display:flex;gap:8px;align-items:center"><a class="btn ghost" href="maquette/" title="Ouvrir la maquette UI (design premium)" aria-label="Maquette UI"><svg class="i"><use href="#i-layers"/></svg></a><span class="pill" id="pv-pill"><span class="led"></span><span id="pv-pill-t">…</span></span></div></div>
           <div class="job-top">
@@ -460,10 +455,9 @@
             <button class="btn" id="pv-rest" data-ctl title="Coupe les chauffes, les ventilateurs et la lumière. Pour couper le courant : interrupteur de l'imprimante"><svg class="i"><use href="#i-power"/></svg>Mettre au repos</button>
           </div>
         </div>
-        <div class="card">
-          <div class="card-h"><h3>Caméra</h3><div style="display:flex;gap:14px;align-items:center"><div class="switch" style="gap:8px"><label for="pv-light" style="font-size:12.5px;color:var(--dim)">Lumière</label><input id="pv-light" type="checkbox" data-ctl></div><a class="btn ghost" href="/snapshot" target="_blank" rel="noopener"><svg class="i"><use href="#i-camera"/></svg>Photo</a></div></div>
-          <div class="cam" id="pv-cam"><div id="pv-cam-msg">Connexion à la caméra…</div>
-            <button class="btn cam-light" id="pv-cam-light" data-ctl hidden><svg class="i"><use href="#i-spark"/></svg>Lumière éteinte · Allumer</button></div>
+        <div class="card o1 queue-card" id="pv-plan" hidden>
+          <div class="card-h"><h3>Lancement programmé</h3></div>
+          <div id="pv-plan-b"></div>
         </div>
         <div class="card o1 queue-card" id="pv-queue" hidden>
           <div class="card-h"><h3>File d'attente</h3><span class="note" id="q-n" style="margin:0"></span></div>
@@ -577,6 +571,22 @@
     <div id="jobs"></div>
   </div>
   <div class="dlg-f"><button class="btn" data-close>Fermer</button><button class="btn primary" id="gen"><svg class="i"><use href="#i-spark"/></svg>Générer</button></div>
+</dialog>
+
+<dialog id="fab" aria-labelledby="fab-title" data-tab="steps" data-vue="fab">
+  <div class="dlg-h"><span id="fab-title"></span><div class="seg" id="fab-modes"><button type="button" data-fabmode="edit">Éditeur</button><button type="button" data-fabmode="try">Essayer</button><button type="button" data-fabmode="fab" class="on">Fabriquer</button></div><button class="btn ghost" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="fab-b">
+    <div class="fab-view">
+      <div id="fab-3d"></div>
+      <button class="btn" id="fab-iso" hidden>Revoir l'ensemble</button>
+      <div class="fab-dim" id="fab-dim"></div>
+      <div class="fab-head"><button class="btn ghost" id="fab-prev" aria-label="Étape précédente">‹</button><div><small id="fab-n"></small><b id="fab-t" aria-live="polite"></b></div><button class="btn ghost" id="fab-next" aria-label="Étape suivante">›</button></div>
+      <div class="fab-bar"><button class="btn ghost" id="fab-replay" title="Rejouer l'étape" aria-label="Rejouer l'étape"><svg class="i"><use href="#i-undo"/></svg></button>
+        <div class="fab-track"><div id="fab-seg"></div><input id="fab-range" type="range" min="0" max="1000" value="0" aria-label="Avancement de la fabrication"></div>
+        <button class="btn ghost" id="fab-edit"><svg class="i"><use href="#i-ia"/></svg>Modifier</button></div>
+    </div>
+    <div class="fab-side"><div class="seg fab-only" id="fab-tabs"><button type="button" data-fabtab="steps" class="on">Étapes</button><button type="button" data-fabtab="pieces">Pièces</button></div><div id="fab-panel"></div><p class="note" id="fab-note" hidden>Le détail pièce par pièce de la découpe arrivera au prochain redémarrage de l'atelier.</p><div id="fab-list"></div></div>
+  </div>
 </dialog>
 
 <dialog id="asm" class="wide-dlg">
@@ -741,6 +751,35 @@
   <div class="dlg-b" style="padding:0;max-height:none"><video id="vid-v" controls autoplay loop playsinline style="display:block;width:100%;background:#000"></video><div id="vid-img"></div></div>
 </dialog>
 
+<dialog id="short" class="wide-dlg">
+  <div class="dlg-h"><span>Short YouTube · <b id="sh-t"></b></span><button class="btn ghost" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b sh-cols">
+    <div class="sh-prev"><video id="sh-v" controls loop playsinline hidden></video><div class="empty" id="sh-empty">Le Short apparaîtra ici : vertical, environ 20 secondes, prêt à publier.</div></div>
+    <div class="sh-form">
+      <div class="sh-ia"><h4 class="ln-h">Les textes</h4><button class="btn" id="sh-ia" title="L'IA (Mistral, par le CLI vibe) regarde la pièce et écrit les textes, le titre et la description YouTube"><svg class="i"><use href="#i-spark"/></svg>Écrire avec l'IA</button></div>
+      <div class="field"><label for="sh-titre">Titre, au début</label><input id="sh-titre" type="text" maxlength="160"></div>
+      <div class="field"><label for="sh-accroche">Sous le titre</label><input id="sh-accroche" type="text" maxlength="160"></div>
+      <div class="field"><label for="sh-demande">Sur ton clip « le projet »</label><input id="sh-demande" type="text" maxlength="160"></div>
+      <div class="field"><label for="sh-fin">À la fin</label><textarea id="sh-fin" rows="2" maxlength="160"></textarea></div>
+      <h4 class="ln-h">Voix off</h4>
+      <div class="field"><label for="sh-voix">Lue par une voix de synthèse (Mistral) pendant le timelapse. Vide : pas de voix.</label><textarea id="sh-voix" rows="3" maxlength="700" placeholder="ex. Seize heures pour sortir Cloud de l'imprimante…"></textarea></div>
+      <div class="sh-row"><label for="sh-voice">Voix</label><select id="sh-voice"><option value="">…</option></select>
+        <label class="sh-chk"><input type="checkbox" id="sh-st" checked> Sous-titres</label></div>
+      <p class="note">Les sous-titres reprennent la voix off et ce que tu dis dans tes clips.</p>
+      <h4 class="ln-h">Tes clips (facultatifs)</h4>
+      <p class="note">Filmés au téléphone, 15 secondes au plus chacun. Leur son est gardé.</p>
+      <div class="sh-clip" id="sh-clip-debut"><span><b>Le projet</b> : toi qui montres ce que tu vas imprimer, et pourquoi</span><span class="sh-st"></span><label class="btn">Choisir<input type="file" accept="video/*" hidden></label><button class="btn ghost" data-drop title="Retirer"><svg class="i"><use href="#i-trash"/></svg></button></div>
+      <div class="sh-clip" id="sh-clip-fin"><span><b>Le résultat</b> : la pièce dans ta main, en vrai</span><span class="sh-st"></span><label class="btn">Choisir<input type="file" accept="video/*" hidden></label><button class="btn ghost" data-drop title="Retirer"><svg class="i"><use href="#i-trash"/></svg></button></div>
+      <div id="sh-yt" hidden>
+        <h4 class="ln-h">Pour la publication</h4>
+        <div class="field"><label for="sh-yt-t">Titre YouTube</label><input id="sh-yt-t" type="text" readonly><button class="btn ghost sh-copy" data-copy="sh-yt-t">Copier</button></div>
+        <div class="field"><label for="sh-yt-d">Description</label><textarea id="sh-yt-d" rows="5" readonly></textarea><button class="btn ghost sh-copy" data-copy="sh-yt-d">Copier</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-f"><a class="btn" id="sh-dl" download hidden><svg class="i"><use href="#i-download"/></svg>Télécharger</a><button class="btn primary" id="sh-go">Monter le Short</button></div>
+</dialog>
+
 <dialog id="launch">
   <div class="dlg-h"><span>Lancer <b id="ln-t"></b></span><button class="btn ghost" data-close aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b">
@@ -751,6 +790,20 @@
     <h4 class="ln-h">Quelle bobine pour chaque couleur</h4>
     <div id="ln-map"></div>
     <div id="ln-stock" style="margin-top:8px"></div>
+    <div id="ln-duree" style="margin-top:8px" hidden>
+      <p class="note" id="ln-duree-t" style="margin:0"></p>
+      <div class="field" style="margin:8px 0 0;display:flex;align-items:center;gap:10px"><label for="ln-avant" style="margin:0">Finir avant&nbsp;<small class="note">(dit jusqu'à quelle heure la lancer)</small></label><input type="time" id="ln-avant" style="width:8.5em;flex:none;margin-left:auto"></div>
+      <p class="note" id="ln-avant-t" style="margin:4px 0 0" aria-live="polite"></p>
+    </div>
+    <div id="ln-plan" style="margin-top:8px">
+      <div class="field" style="margin:0;display:flex;align-items:center;gap:10px"><label for="ln-at" style="margin:0">Lancer à…&nbsp;<small class="note">(l'atelier la démarrera tout seul)</small></label><input type="time" id="ln-at" style="width:8.5em;flex:none;margin-left:auto"></div>
+      <p class="note" id="ln-at-t" style="margin:4px 0 0" aria-live="polite"></p>
+      <div id="ln-nuit" hidden style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 18px">
+        <label><input type="checkbox" id="ln-silence"> Mode silencieux</label>
+        <label><input type="checkbox" id="ln-noir"> Lumière éteinte</label>
+      </div>
+      <p class="note" id="ln-nuit-t" style="margin:4px 0 0" aria-live="polite"></p>
+    </div>
     <div id="ln-warn" style="margin-top:6px"></div>
     <h4 class="ln-h">Options de l'imprimante</h4>
     <div class="switch"><label for="ln-level">Nivellement complet du plateau <small class="note">(la CC2 nivelle déjà la zone de la pièce ; ≈ 2 min de plus, utile après un changement de plateau)</small></label><input type="checkbox" id="ln-level"></div>
@@ -762,7 +815,7 @@
     <div class="switch" style="margin-top:6px"><label for="ln-remember">Garder ces options pour les prochaines fois</label><input type="checkbox" id="ln-remember"></div>
     </details>
   </div>
-  <div class="dlg-f"><button class="btn" data-close>Annuler</button><button class="btn primary" id="ln-go"><svg class="i"><use href="#i-play"/></svg>Lancer l'impression</button></div>
+  <div class="dlg-f"><button class="btn" data-close>Annuler</button><button class="btn" id="ln-prog" hidden><svg class="i"><use href="#i-clock"/></svg>Programmer</button><button class="btn primary" id="ln-go"><svg class="i"><use href="#i-play"/></svg>Lancer l'impression</button></div>
 </dialog>
 
 <dialog id="clean">

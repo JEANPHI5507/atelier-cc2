@@ -58,10 +58,7 @@ def _file():
 
 
 def _load() -> dict[str, Any]:
-    try:
-        data = json.loads(_file().read_text())
-    except (OSError, ValueError):
-        data = {}
+    data = config.read_json(_file(), {})
     now = int(time.time())
     for k in TASKS:  # a new log starts from today: the printer is new or just serviced
         data.setdefault(k, {"fait": now, "signale": False})

@@ -147,7 +147,7 @@ def apply(
             if q is not None:
                 kept.append(q)
         if kept:
-            objects.append(threemf.Object(o.name, kept))
+            objects.append(threemf.Object(o.name, kept, dict(o.settings)))
     if not objects:
         raise ValueError(
             "il ne reste rien du modèle : la forme ne le touche pas, ou l'enlève en entier"

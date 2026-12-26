@@ -46,10 +46,7 @@ def _file():
 
 
 def load() -> dict[str, Any]:
-    try:
-        data = json.loads(_file().read_text())
-    except (OSError, ValueError):
-        data = {}
+    data = config.read_json(_file(), {})
     data.setdefault("trays", {})
     data.setdefault("prints", {})
     data.setdefault("history", [])

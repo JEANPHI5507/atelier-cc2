@@ -43,6 +43,7 @@ from . import (
     orient,
     parametric,
     printprep,
+    recettes,
     repair,
     slicer,
 )
@@ -308,7 +309,7 @@ def _creer_piece(args: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(
             f"réglage(s) inconnu(s) pour « {key} » : {', '.join(unknown)} (réglages : {', '.join(sorted(known))})"
         )
-    out = parametric.create(key, values, nom[:60] or None)
+    out = config.MODELS_DIR / recettes.create(key, values, name=nom[:60] or None)["name"]
     parts = [o[0] for o in parametric._build(key, values)[2]]
     return {
         "fichier": out.name,
@@ -1467,6 +1468,67 @@ def chat_cli(
         Path(system_file).unlink(missing_ok=True)
 
 
+def valider_tranchage(rep: Any, qualities: list[str], spec: dict[str, Any]) -> dict[str, Any]:
+    """The slicing choices of a model's reply that the page would accept; everything else is dropped."""
+    choix_val = {
+        c["name"]: [str(o["value"]) for o in c["options"]] for c in spec.get("choices", [])
+    }
+    intervalles = {
+        str(n["name"]): (float(n["min"]), float(n["max"]))
+        for grp in ("numbers", "numbers_fil", "temps")
+        for n in spec.get(grp, [])
+    }
+    out: dict[str, Any] = {}
+
+    def _qualite(v: Any) -> None:
+        hit = next((q for q in qualities if str(v).strip().lower() == q.lower()), None) or next(
+            (q for q in qualities if str(v).strip().lower().startswith(q.split(" ")[0] + "mm")),
+            None,
+        )
+        if hit:
+            out["qualite"] = hit
+
+    if isinstance(rep, dict):
+        if rep.get("qualite"):
+            _qualite(rep["qualite"])
+        with contextlib.suppress(TypeError, ValueError):
+            out["remplissage"] = max(0, min(100, int(rep.get("remplissage"))))
+        if str(rep.get("supports", "")).strip() in (
+            "aucun",
+            "arbre",
+            "arbre_fin",
+            "arbre_solide",
+            "colonnes",
+        ):
+            out["supports"] = str(rep["supports"]).strip()
+        if rep.get("usage") in printprep.USAGES:
+            out["usage"] = rep["usage"]
+        reg = rep.get("reglages")
+        if isinstance(reg, dict):
+            garde: dict[str, Any] = {}
+            for k, v in reg.items():
+                if k in choix_val and str(v) in choix_val[k]:
+                    garde[k] = str(v)
+                elif k in intervalles:
+                    try:
+                        x = float(v)
+                    except (TypeError, ValueError):
+                        continue
+                    lo, hi = intervalles[k]
+                    if lo <= x <= hi:
+                        garde[k] = x
+            if garde:
+                out["reglages"] = garde
+        rot = rep.get("rotate")
+        if isinstance(rot, (list, tuple)) and len(rot) == 3:
+            with contextlib.suppress(TypeError, ValueError):
+                out["rotate"] = [float(a) for a in rot]
+        exp = str(rep.get("explication", "")).strip()
+        if exp:
+            out["explication"] = exp[:500]
+    return out
+
+
 SLICE_BRAIN_TIMEOUT = 120  # seconds for the focused slicer-head run: read, decide, justify
 
 
@@ -1607,54 +1669,7 @@ def slice_brain(
     rep = j.get("reponse") if isinstance(j.get("reponse"), dict) else j
     if not rep and sp.returncode != 0:
         raise ValueError(f"le tranchage IA n'a pas répondu : {_cli_detail(sp.stderr)}")
-    out: dict[str, Any] = {}
-
-    def _qualite(v: Any) -> None:
-        hit = next((q for q in qualities if str(v).strip().lower() == q.lower()), None) or next(
-            (q for q in qualities if str(v).strip().lower().startswith(q.split(" ")[0] + "mm")),
-            None,
-        )
-        if hit:
-            out["qualite"] = hit
-
-    if isinstance(rep, dict):
-        if rep.get("qualite"):
-            _qualite(rep["qualite"])
-        with contextlib.suppress(TypeError, ValueError):
-            out["remplissage"] = max(0, min(100, int(rep.get("remplissage"))))
-        if str(rep.get("supports", "")).strip() in (
-            "aucun",
-            "arbre",
-            "arbre_fin",
-            "arbre_solide",
-            "colonnes",
-        ):
-            out["supports"] = str(rep["supports"]).strip()
-        if rep.get("usage") in printprep.USAGES:
-            out["usage"] = rep["usage"]
-        reg = rep.get("reglages")
-        if isinstance(reg, dict):
-            garde: dict[str, Any] = {}
-            for k, v in reg.items():
-                if k in choix_val and str(v) in choix_val[k]:
-                    garde[k] = str(v)
-                elif k in intervalles:
-                    try:
-                        x = float(v)
-                    except (TypeError, ValueError):
-                        continue
-                    lo, hi = intervalles[k]
-                    if lo <= x <= hi:
-                        garde[k] = x
-            if garde:
-                out["reglages"] = garde
-        rot = rep.get("rotate")
-        if isinstance(rot, (list, tuple)) and len(rot) == 3:
-            with contextlib.suppress(TypeError, ValueError):
-                out["rotate"] = [float(a) for a in rot]
-        exp = str(rep.get("explication", "")).strip()
-        if exp:
-            out["explication"] = exp[:500]
+    out = valider_tranchage(rep, qualities, spec)
     return supports_guard(out, contexte.get("warnings") or [])
 
 
@@ -1662,10 +1677,15 @@ def supports_guard(out: dict[str, Any], warnings: list[Any]) -> dict[str, Any]:
     """The advisor measured the overhangs (without supports): when nothing hangs in this pose, the
     brain's supports go, whatever it fears. A new pose it proposes was not measured: left alone."""
     keys = {w.get("key") for w in warnings if isinstance(w, dict)}
-    if out.get("supports", "aucun") != "aucun" and "rotate" not in out and not keys & {"surplombs", "flottant"}:
+    if (
+        out.get("supports", "aucun") != "aucun"
+        and "rotate" not in out
+        and not keys & {"surplombs", "flottant"}
+    ):
         out["supports"] = "aucun"
         out["explication"] = (
-            out.get("explication", "") + " Supports retirés : le conseiller ne trouve rien qui pende dans le vide."
+            out.get("explication", "")
+            + " Supports retirés : le conseiller ne trouve rien qui pende dans le vide."
         ).strip()[:600]
     return out
 

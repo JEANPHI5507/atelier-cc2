@@ -6,10 +6,14 @@ Printer settings (the actual Centauri Carbon 2), comfyui and dashboard sections.
 from __future__ import annotations
 
 import contextlib
+import json
+import logging
 import os
+import time
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 # CC2_CONFIG / CC2_MODELS: a second, throw-away workshop next to the real one (interface tests)
@@ -96,7 +100,7 @@ def ui_mode() -> str:
     return "debutant"
 
 
-def write_atomic(path: Path, text: str, mode: int | None = None) -> None:
+def write_atomic(path: Path, text: str | bytes, mode: int | None = None) -> None:
     """Replace a file in one step: a power cut or a crash leaves the old content or the new one, never a
     half-written or empty file (the library, spools, gallery and logs are the user's only copy)."""
     import tempfile
@@ -104,8 +108,8 @@ def write_atomic(path: Path, text: str, mode: int | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
+        with os.fdopen(fd, "wb") as f:
+            f.write(text.encode("utf-8") if isinstance(text, str) else text)
             f.flush()
             os.fsync(f.fileno())
         if mode is not None:
@@ -115,6 +119,21 @@ def write_atomic(path: Path, text: str, mode: int | None = None) -> None:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
         raise
+
+
+def read_json(path: Path, default: Any) -> Any:
+    """The user's own data (spools, library, queue). No file yet: ``default``. A damaged file is set aside before
+    starting again, never written over; a disk error is raised, or the next save would erase good data."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return default
+    except ValueError:
+        aside = path.with_name(f"{path.name}.abime-{int(time.time())}")
+        with contextlib.suppress(OSError):
+            os.replace(path, aside)
+        logging.getLogger(__name__).error("%s illisible : mis de côté dans %s", path.name, aside.name)
+        return default
 
 
 def _toml_value(v: object) -> str:

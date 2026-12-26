@@ -175,8 +175,9 @@ def prompt(
     )
 
 
-def ask(text: str, workdir: Path) -> tuple[dict[str, Any], str]:
-    """One headless run of the CLI with only the file reader enabled; returns (reply JSON, error text)."""
+def ask(text: str, workdir: Path, modele: str | None = None) -> tuple[dict[str, Any], str]:
+    """One headless run of the CLI with only the file reader enabled; returns (reply JSON, error text).
+    ``modele``: a vibe model alias for this call (else ``[vision] modele``, else vibe's own)."""
     from . import assistant  # lazily: the assistant imports this module's callers
 
     binary = assistant.cli_bin()
@@ -198,8 +199,8 @@ def ask(text: str, workdir: Path) -> tuple[dict[str, Any], str]:
         "--workdir",
         str(workdir),
     ]
-    if cfg.get("modele"):
-        args += ["--model", str(cfg["modele"])]
+    if modele or cfg.get("modele"):
+        args += ["--model", str(modele or cfg["modele"])]
     try:
         sp = subprocess.run(  # noqa: S603 — CLI binary from the user's config
             args,

@@ -1,16 +1,18 @@
-import { hooks, nice, $, BUSY, STATE, act, api, ctl, ctx, dur, esc, euro, fmtG, size, toast } from './core.js';
+import { etat, hooks, nice, $, BUSY, STATE, act, api, ctl, ctx, dur, dureesNote, dureesReady, esc, euro, fmtG, hm, reelTxt, size, toast } from './core.js';
 import * as THREE from 'three';
+import { liveStrip } from './live.js';
 import { buildPaths, cam, files, frame, grid, info, launchFile, miniViewer, trays, upload } from './lab.js';
 
 /* printer status */
 async function pollPrinter() {
   if (!document.hidden) try {   // a hidden tab needs no live status: it will catch up on return
-    const s = await (await fetch('/status')).json(), ps = s.print_status ?? 0, busy = ![0, 8, 9].includes(ps);
+    const s = await etat(), ps = s.print_status ?? 0, busy = ![0, 8, 9].includes(ps);
     $('printer').className = 'pill ' + (busy ? 'busy' : 'ok');
     const ly = busy && s.layer?.current != null ? ` · couche ${s.layer.current}${s.layer.total ? '/' + s.layer.total : ''}` : '';   // la couche en cours reste visible sur tous les onglets
-    $('printer-txt').textContent = `${STATE[ps] || 'État ' + ps}${ly}${busy && s.progress != null ? ' · ' + s.progress + ' %' : ''}`;
+    $('printer-txt').textContent = `${STATE[ps] || 'État ' + ps}${busy && s.progress != null ? ' · ' + s.progress + ' %' : ''}${ly}`;
+    liveStrip(s);
     $('printer-temp').textContent = ` · buse ${Math.round(s.temperatures?.nozzle?.actual ?? 0)} °C`;
-  } catch { $('printer').className = 'pill'; $('printer-txt').textContent = 'Injoignable'; $('printer-temp').textContent = ''; }
+  } catch { $('printer').className = 'pill'; $('printer-txt').textContent = 'Injoignable'; $('printer-temp').textContent = ''; liveStrip(null); }
   setTimeout(pollPrinter, 4000);
 }
 
@@ -112,7 +114,7 @@ hooks.afterAct = () => pvStatus();
 async function pvStatus() {
   clearTimeout(pvTimer);
   try {
-    const s = await (await fetch('/status')).json(); lastSt = s;
+    const s = await etat(); lastSt = s;
     const ps = s.print_status ?? 0, raw = s.raw || {}, info = raw.PrintInfo || {}, cc = raw._cc2 || {};
     const busy = BUSY.has(ps), paused = ps === 6, prog = busy || ps === 9 ? (s.progress ?? 0) : 0;
     // the title is what is printing, the pill says how it goes (printing, paused, changing filament…)
@@ -129,7 +131,7 @@ async function pvStatus() {
     $('pv-layer').textContent = busy && s.layer?.current != null ? `${s.layer.current}${s.layer.total ? ' / ' + s.layer.total : ''}` : '–';
     const left = cc.remaining_time_sec ?? ((info.TotalTicks || 0) - (info.CurrentTicks || 0));
     $('pv-left').textContent = busy ? dur(left) : '–';
-    $('pv-end').textContent = busy && left > 0 ? new Date(Date.now() + left * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '–';
+    $('pv-end').textContent = busy && left > 0 ? hm(Date.now() + left * 1000) : '–';
     $('pv-pause').hidden = paused; $('pv-resume').hidden = !paused;
     document.querySelectorAll('[data-start]').forEach(b => { b.disabled = !ctx.control || busy; b.title = busy ? 'Une impression est déjà en cours' : ''; });
     $('pv-pause').disabled = !ctx.control || !busy || ps === 5; $('pv-stop').disabled = !ctx.control || !busy;
@@ -162,7 +164,7 @@ let tip = null;
 function nozzle3d([x, y, z], on) {
   if (!lv) return;
   if (!tip) {
-    tip = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 24), new THREE.MeshBasicMaterial({ color: 0xff9f0a }));
+    tip = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     tip.rotation.x = -Math.PI / 2;   // the cone's tip points down
     lv.sc.add(tip);
   }
@@ -404,24 +406,46 @@ export { fwLoad, termLoad, termPush, closeCamera, lastSt, mcLoad, mtLoad, mtRend
 
 /* print queue: shown when something waits; the next print starts by hand once the bed is cleared */
 let queue = [], queueBusy = true;
-async function loadQueue() { queue = await api('/queue').catch(() => queue); renderQueue(); }
-function queueState(busy) { if (busy !== queueBusy) { queueBusy = busy; loadQueue(); } }
+let queueEstim = [];
+async function loadQueue() {
+  queue = await api('/queue').catch(() => queue);
+  queueEstim = await api('/queue/estimations').catch(() => []);
+  await dureesReady; renderQueue();
+}
+/* « Lancer à… »: the scheduled start and how the last one ended (the workshop starts it, programme.py) */
+async function loadProgramme() {
+  const p = await api('/programme').catch(() => null); if (!p) return;
+  const { prevu, dernier } = p, recent = dernier && Date.now() / 1000 - dernier.t < 12 * 3600 && dernier.etat !== 'lance' && dernier.etat !== 'annule';
+  $('pv-plan').hidden = !prevu && !recent;
+  const name = n => esc(String(n).replace(/\.gcode$/, '').replace(/(_canvas)?_\d+(\.\d+)?mm_.*$/, ''));
+  const left = s => { const m = Math.max(0, Math.round((s * 1000 - Date.now()) / 60000)); return m >= 60 ? `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `dans ${m} min`; };
+  $('pv-plan-b').innerHTML = (prevu ? `<div class="q-row"><span class="q-i">⏱</span><span class="q-n" title="${esc(prevu.filename)}">${name(prevu.filename)}
+      <small class="q-d">départ ${hm(prevu.at * 1000)} (${left(prevu.at)})${prevu.options?.silencieux ? ' · 🔈 silencieux' : ''}${prevu.options?.lumiere_eteinte ? ' · 🌙 lumière éteinte' : ''} · plateau et imprimante vérifiés avant</small></span>
+      <button class="btn ghost" id="pv-plan-x" data-ctl aria-label="Annuler le lancement programmé"><svg class="i"><use href="#i-x"/></svg></button></div>` : '')
+    + (recent ? `<p class="note" style="margin:6px 0 0;color:var(--warn)">⚠ ${name(dernier.filename)} n'a pas été lancé à ${hm(dernier.at * 1000)} : ${esc(dernier.raison)}.</p>` : '');
+  const x = $('pv-plan-x');
+  if (x) x.onclick = () => api('/programme', { method: 'DELETE' }).then(() => { toast('Lancement programmé annulé', 'ok'); loadProgramme(); }).catch(e => toast(e.message, 'bad'));
+}
+window.addEventListener('cc2-programme', loadProgramme);
+setInterval(loadProgramme, 60000);
+loadProgramme();
+function queueState(busy) { if (busy !== queueBusy) { queueBusy = busy; loadQueue(); loadProgramme(); } }
 function renderQueue() {
   $('pv-queue').hidden = !queue.length;
   $('q-n').textContent = queue.length ? `${queue.length} en attente` : '';
   $('q-next').hidden = queueBusy;
   $('q-hint').textContent = queueBusy ? 'La suivante se lance quand l\'impression en cours est finie et le plateau vidé.' : 'Retire la pièce et nettoie le plateau avant de lancer.';
-  $('q-list').innerHTML = queue.map((n, i) => `<div class="q-row"><span class="q-i">${i + 1}</span><span class="q-n" title="${esc(n)}">${esc(n)}</span>
+  $('q-list').innerHTML = queue.map((n, i) => `<div class="q-row"><span class="q-i">${i + 1}</span><span class="q-n" title="${esc(n)}">${esc(n)}${queueEstim[i] > 0 ? `<small class="q-d" title="${esc(dureesNote())}">${dur(queueEstim[i])} estimées · ${reelTxt(queueEstim[i])}</small>` : ''}</span>
     <button class="btn ghost" data-qmove="${i}" data-to="${i - 1}" ${i ? '' : 'disabled'} aria-label="Monter">↑</button>
     <button class="btn ghost" data-qmove="${i}" data-to="${i + 1}" ${i < queue.length - 1 ? '' : 'disabled'} aria-label="Descendre">↓</button>
     <button class="btn ghost" data-qdel="${i}" aria-label="Retirer de la file"><svg class="i"><use href="#i-x"/></svg></button></div>`).join('');
   const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  $('q-list').querySelectorAll('[data-qmove]').forEach(b => b.onclick = () => api('/queue/move', json({ index: +b.dataset.qmove, to: +b.dataset.to })).then(q => { queue = q; renderQueue(); }).catch(e => toast(e.message, 'bad')));
-  $('q-list').querySelectorAll('[data-qdel]').forEach(b => b.onclick = () => api('/queue/' + b.dataset.qdel, { method: 'DELETE' }).then(q => { queue = q; renderQueue(); }).catch(e => toast(e.message, 'bad')));
+  $('q-list').querySelectorAll('[data-qmove]').forEach(b => b.onclick = () => api('/queue/move', json({ index: +b.dataset.qmove, to: +b.dataset.to })).then(() => loadQueue()).catch(e => toast(e.message, 'bad')));
+  $('q-list').querySelectorAll('[data-qdel]').forEach(b => b.onclick = () => api('/queue/' + b.dataset.qdel, { method: 'DELETE' }).then(() => loadQueue()).catch(e => toast(e.message, 'bad')));
 }
 $('q-next').onclick = () => {
   const name = queue[0]; if (!name) return;
   launchFile(name, { upload: true, button: $('q-next'),
-    onStarted: () => api('/queue/0', { method: 'DELETE' }).then(q => { queue = q; renderQueue(); }) });
+    onStarted: () => api('/queue/0', { method: 'DELETE' }).then(() => loadQueue()) });
 };
 loadQueue();

@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import trimesh
+
+from . import config
 from PIL import Image, ImageDraw
 
 if TYPE_CHECKING:
@@ -94,4 +96,5 @@ def inject(gcode: Path, png: bytes, size: int = SIZE) -> None:
     marker = "; HEADER_BLOCK_END\n"
     at = text.find(marker)
     at = at + len(marker) if at >= 0 else 0
-    gcode.write_text(text[:at] + block + text[at:])
+    # in one step: a cut G-code would still be accepted by the printer
+    config.write_atomic(gcode, text[:at] + block + text[at:], mode=gcode.stat().st_mode & 0o777)

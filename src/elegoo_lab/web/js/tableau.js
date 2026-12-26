@@ -26,7 +26,7 @@
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.detail || r.status); return j; }); });
   }
-  function dur(s) { if (!s || s <= 0) return '–'; s = Math.round(s); var h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? h + ' h ' + (m < 10 ? '0' : '') + m : m + ' min'; }
+  function dur(s) { if (!s || s <= 0) return '–'; var t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? h + ' h ' + (m < 10 ? '0' : '') + m : m + ' min'; }
   function hm(d) { return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
   function g(x) { return x >= 1000 ? (x / 1000).toFixed(2).replace('.', ',') + ' kg' : Math.round(x) + ' g'; }
   function euro(e) { return (e || 0).toFixed(2).replace('.', ',') + ' €'; }
@@ -100,7 +100,7 @@
   function drawCoupe() {
     var d = cp.last; if (!d || !cp.front) return;
     var cols = d.colours.length ? d.colours : ['#d7dbe2'], box = d.box, n = d.layers.length, li = d.layer, pad = 10;
-    var accent = getComputedStyle(document.documentElement).getPropertyValue('--acc') || '#ff9f0a';
+    var accent = getComputedStyle(document.documentElement).getPropertyValue('--fil') || '#f5f5f6';
     // front: X across, height up, one band per layer
     var f = fit($('cp-front')), top = d.layers[n - 1] || 1, bw = box[2] - box[0] || 1;
     var s = Math.min((f.w - 2 * pad) / bw, (f.h - 2 * pad) / top), x0 = (f.w - bw * s) / 2, y0 = f.h - pad;
@@ -196,9 +196,20 @@
   }
 
   /* spools: CANVAS (live) + the workshop's stock */
+  /* the filament printing now colours the ring and the bars; too close to the page (black on black): the plain ink */
+  function filament(trays, id) {
+    var t = trays.filter(function (x) { return x.tray_id === id; })[0] || {}, h = String(t.filament_color || t.color || ''), root = document.documentElement;
+    var dark = root.getAttribute('data-theme') !== 'sable';
+    if (/^#[0-9A-Fa-f]{6}$/.test(h)) {
+      var l = (parseInt(h.slice(1, 3), 16) * .3 + parseInt(h.slice(3, 5), 16) * .59 + parseInt(h.slice(5, 7), 16) * .11) / 255;
+      if (dark ? l > .22 : l < .72) { root.style.setProperty('--fil', h); return; }
+    }
+    root.style.removeProperty('--fil');
+  }
   function spools() {
     return Promise.all([get('/canvas').catch(function () { return null; }), get('/lab/api/bobines').catch(function () { return null; })]).then(function (r) {
       var c = (r[0] && r[0].canvas_info) || {}, st = r[1], unit = (c.canvas_list || [])[0] || {}, trays = unit.tray_list || [];
+      filament(trays, c.active_tray_id);
       $('refill').textContent = c.auto_refill ? 'recharge auto' : '';
       if (st) $('month').textContent = 'ce mois : ' + st.mois.impressions + ' · ' + g(st.mois.g) + ' · ' + euro(st.mois.eur);
       $('spools').innerHTML = trays.length ? trays.map(function (t, pos) {
@@ -265,6 +276,7 @@
     get('/lab/api/events').then(function (l) { events = l; renderEvents(); }).catch(function () {});
     if (!window.EventSource) return;
     var es = new EventSource('/lab/api/events/stream');
+    es.onerror = function () { if (es.readyState === 2) setTimeout(alerts, 5000); };
     es.addEventListener('alerte', function (m) {
       var e = JSON.parse(m.data);
       if (e.update) { idle(); return; }

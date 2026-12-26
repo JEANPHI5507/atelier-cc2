@@ -25,6 +25,7 @@ PUBLIC = (
     "/lab/api/login",
     "/lab/vendor/",
     "/lab/icons/",
+    "/lab/fonts/",
     "/lab/manifest.webmanifest",
     "/lab/sw.js",
     "/lab/offline.html",

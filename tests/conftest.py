@@ -13,6 +13,17 @@ def own_settings_untouched(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def fresh_slicer_profiles():
+    """The slicer's profile index is cached for the process: one test's (fake or real) OrcaSlicer must not
+    answer for the next, which may have none. Every 3MF written reads it (per-object settings)."""
+    from elegoo_lab import slicer
+
+    slicer._index.cache_clear()
+    yield
+    slicer._index.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def no_own_spools(monkeypatch, tmp_path_factory):
     """The workshop's own spool list (models/.mes_bobines.json) must not change what tests see."""
     from elegoo_lab import catalog

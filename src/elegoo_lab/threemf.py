@@ -15,6 +15,7 @@ import html
 import itertools
 import json
 import re
+import threading
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +23,9 @@ from typing import TYPE_CHECKING
 from xml.sax.saxutils import quoteattr
 
 import numpy as np
+import trimesh
+
+from . import sante
 from defusedxml import ElementTree as ET
 
 if TYPE_CHECKING:
@@ -42,7 +46,7 @@ UNITS = {
 
 
 # bumped when the reader changes what a file turns into, so cached previews of the same file are rebuilt
-READER_VERSION = 2
+READER_VERSION = 3
 
 
 @dataclass
@@ -58,13 +62,22 @@ class Part:
         None  # paint_supports code per face (support here / never here)
     )
     seam: list[str | None] | None = None  # paint_seam code per face (seam here / never here)
-    kind: str = "normal_part"  # Bambu/Orca part subtype: negative_part cuts, modifiers/blockers only tune the slicing
+    kind: str = (
+        "normal_part"  # Bambu/Orca part subtype: negative_part cuts, modifiers/blockers only tune the slicing
+    )
 
 
 @dataclass
 class Object:
     name: str
     parts: list[Part] = field(default_factory=list)
+    # the slicer's own settings for this object (Bambu/Orca "per-object settings"), e.g. no top/bottom layers
+    # and gyroid infill for a see-through mesh: kept through every rewrite, or the part prints solid
+    settings: dict[str, str] = field(default_factory=dict)
+
+
+# model_settings metadata that describe the object, not how to slice it
+_NOT_SETTINGS = {"name", "extruder", "matrix"}
 
 
 @dataclass
@@ -170,6 +183,8 @@ def _mesh_arrays(block: bytes) -> _Mesh:
 
 
 _CACHE: dict[tuple, Project] = {}
+_LOCK = threading.RLock()
+sante.a_vider(_CACHE.clear)
 
 
 def cached(path: Path, load: Callable[[Path], Project]) -> Project:
@@ -178,11 +193,12 @@ def cached(path: Path, load: Callable[[Path], Project]) -> Project:
     """
     st = Path(path).stat()
     key = (str(Path(path).resolve()), st.st_mtime_ns, st.st_size, load.__qualname__)
-    if key not in _CACHE:
-        _CACHE[key] = load(Path(path))
-        while len(_CACHE) > 6:
-            _CACHE.pop(next(iter(_CACHE)))
-    pr = _CACHE[key]
+    with _LOCK:  # one big model read at a time, and never the same one twice at once
+        pr = _CACHE.get(key)
+        if pr is None:
+            pr = _CACHE[key] = load(Path(path))
+            while len(_CACHE) > 6:
+                _CACHE.pop(next(iter(_CACHE)))
     return Project(
         [
             Object(
@@ -201,6 +217,7 @@ def cached(path: Path, load: Callable[[Path], Project]) -> Project:
                     )
                     for p in o.parts
                 ],
+                dict(o.settings),
             )
             for o in pr.objects
         ],
@@ -259,6 +276,7 @@ def _read(path: Path) -> Project:
     # extruders from Orca/Bambu model_settings: <object id> default and <part id> override
     obj_ext: dict[str, int] = {}
     obj_name: dict[str, str] = {}
+    obj_settings: dict[str, dict[str, str]] = {}
     part_ext: dict[str, int] = {}
     part_kind: dict[str, str] = {}
     for om in re.finditer(r'<object id="(\d+)">(.*?)</object>', settings, re.S):
@@ -271,6 +289,11 @@ def _read(path: Path) -> Project:
             r'key="name" value="([^"]*)"', head
         ):  # the slicer's name for the object, shown to the user
             obj_name[om.group(1)] = html.unescape(nm.group(1))
+        obj_settings[om.group(1)] = {
+            k: html.unescape(v)
+            for k, v in re.findall(r'<metadata key="([\w]+)" value="([^"]*)"', head)
+            if k not in _NOT_SETTINGS and not k.startswith("source_")
+        }
         for pm in re.finditer(r'<part id="(\d+)"([^>]*)>(.*?)</part>', body, re.S):
             if k := re.search(r'subtype="(\w+)"', pm.group(2)):
                 part_kind[pm.group(1)] = k.group(1)
@@ -344,7 +367,7 @@ def _read(path: Path) -> Project:
         el = cache[root_name][0][oid]
         name = obj_name.get(oid) or el.get("name") or f"objet {oid}"
         parts = flatten(root_name, oid, _matrix(item.get("transform")), oid, name)
-        objects.append(Object(name, _apply_cutters(parts)))
+        objects.append(Object(name, _apply_cutters(parts), obj_settings.get(oid, {})))
     return Project(objects, colours)
 
 
@@ -370,7 +393,7 @@ def _apply_cutters(parts: list[Part]) -> list[Part]:
             continue
         try:
             out = (solid_of(p) - cut).to_mesh()
-        except Exception:  # noqa: BLE001, S112  # a non-manifold part: keep it uncut rather than lose it
+        except Exception:  # noqa: BLE001, S112 - a non-manifold part stays uncut
             continue
         if len(out.tri_verts):
             p.vertices = np.asarray(out.vert_properties)[:, :3].astype(float)
@@ -383,6 +406,18 @@ _NS = (
     'xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" '
     'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"'
 )
+
+
+def _welded(v: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The same triangles, in the same order, sharing their vertices. AI meshes and glTF split every vertex along
+    texture seams: OrcaSlicer then sees thousands of open edges and refuses the plate (error -100). A mesh that is
+    already closed is left alone: two bodies that only touch must not become one."""
+    edges = np.sort(f[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+    _, seen = np.unique(edges[:, 0].astype(np.int64) * len(v) + edges[:, 1], return_counts=True)
+    if not (seen == 1).any():
+        return v, f
+    first, back = trimesh.grouping.unique_rows(v, digits=5)
+    return (v[first], back[f]) if len(first) < len(v) else (v, f)
 
 
 def write(
@@ -398,6 +433,8 @@ def write(
     """Write ``project`` as a clean OrcaSlicer 3MF. ``offset`` is added to every vertex; ``flush`` is the
     n x n purge matrix (mm³ before OrcaSlicer's 0.3 multiplier), 280 everywhere when omitted; ``tower`` is where
     the prime tower's front-left corner goes (the profile's corner when omitted)."""
+    from .slicer import object_settings
+
     off = np.zeros(3) if offset is None else offset
     files: dict[str, str] = {}
     res_objects, items, cfg_objects, rels = [], [], [], []
@@ -407,7 +444,7 @@ def write(
         for p in o.parts:
             pid += 1
             fname = f"3D/Objects/part_{pid}.model"
-            v = np.asarray(p.vertices + off, float)
+            v, faces = _welded(np.asarray(p.vertices + off, float), np.asarray(p.faces))
             # one %-format over the whole array instead of a Python loop: 600k faces took ~1.5 s
             verts = ('     <vertex x="%.5f" y="%.5f" z="%.5f"/>\n' * len(v)) % tuple(
                 v.ravel().tolist()
@@ -415,7 +452,7 @@ def write(
             if (
                 p.supports or p.seam
             ):  # rare: hand-painted supports or seam, a slower but general loop
-                n = len(p.faces)
+                n = len(faces)
                 cols = [
                     (k, c)
                     for k, c in (
@@ -429,17 +466,17 @@ def write(
                     f'     <triangle v1="{a}" v2="{b}" v3="{c}"'
                     + "".join(f' {k}="{codes[i]}"' for k, codes in cols if codes[i])
                     + "/>\n"
-                    for i, (a, b, c) in zip(range(n), np.asarray(p.faces).tolist(), strict=False)
+                    for i, (a, b, c) in zip(range(n), faces.tolist(), strict=False)
                 )
             elif p.paint:
                 tris = "".join(
                     f'     <triangle v1="{a}" v2="{b}" v3="{c}"'
                     + (f' paint_color="{code}"/>\n' if code else "/>\n")
-                    for (a, b, c), code in zip(np.asarray(p.faces).tolist(), p.paint, strict=False)
+                    for (a, b, c), code in zip(faces.tolist(), p.paint, strict=False)
                 )
             else:
-                tris = ('     <triangle v1="%d" v2="%d" v3="%d"/>\n' * len(p.faces)) % tuple(
-                    np.asarray(p.faces).ravel().tolist()
+                tris = ('     <triangle v1="%d" v2="%d" v3="%d"/>\n' * len(faces)) % tuple(
+                    faces.ravel().tolist()
                 )
             files[fname] = (
                 f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" {_NS}>\n'
@@ -477,6 +514,10 @@ def write(
         cfg_objects.append(
             f'  <object id="{oid}">\n    <metadata key="name" value={quoteattr(o.name)}/>\n'
             f'    <metadata key="extruder" value="{first}"/>\n'
+            + "".join(
+                f"    <metadata key={quoteattr(k)} value={quoteattr(v)}/>\n"
+                for k, v in object_settings(o.settings).items()
+            )
             + "\n".join(cfg_parts)
             + "\n  </object>"
         )

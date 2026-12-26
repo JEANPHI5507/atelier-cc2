@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/addons/OrbitControls.js';
 import { STLLoader } from '../vendor/addons/STLLoader.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
-import { $, nice, BUSY, MESH, SLOT, api, cfg, ctx, dur, durSec, esc, euro, fmtG, shortTime, size, sizeTxt, spools, toast } from './core.js';
+import { $, nice, BUSY, MESH, SLOT, api, cfg, ctx, dur, durSec, durees, dureesNote, dureesReady, esc, euro, finTxt, fmtG, hm, lancerAvant, reelTxt, shortTime, size, sizeTxt, spools, toast } from './core.js';
 
 /* viewer: optional, the page works without WebGL */
 let files = [], sel = null, analysis = null, mapping = {}, info = null, trays = {}, single = null;
@@ -22,8 +22,8 @@ function plateTexture(marks) {
   g.fillStyle = '#2b2d31'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 64000; i++) {   // the PEI grain: light and dark specks (same each time)
     const v = rnd() < .55 ? 70 + rnd() * 70 : 18 + rnd() * 20;
-    g.fillStyle = `rgba(${v | 0},${v | 0},${(v + 4) | 0},${.35 + rnd() * .4})`;
-    g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6);
+    g.fillStyle = `rgba(${v | 0},${v | 0},${(v + 4) | 0},${.12 + rnd() * .16})`;
+    g.fillRect(rnd() * w, rnd() * h, 1 + rnd(), 1 + rnd());
   }
   if (marks) g.drawImage(marks, 0, 0, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -1201,7 +1201,7 @@ function ordreNote(dims) {
 const planTxt = p => `${p.axis} = ${p.mm} mm${p.angle ? ` (∠${p.angle > 0 ? '+' : ''}${p.angle}° → ${p.toward})` : ''}`;
 async function showCut() {
   if (!sel) return;
-  const q = `height=${+$('height').value || ''}&map=${encodeURIComponent(mapString())}&pal=${encodeURIComponent(palString())}`, f = sel;
+  const q = `${+$('height').value ? 'height=' + +$('height').value + '&' : ''}map=${encodeURIComponent(mapString())}&pal=${encodeURIComponent(palString())}`, f = sel;
   $('split-note').querySelector('#see-cut')?.replaceWith(Object.assign(document.createElement('span'), { textContent: 'calcul de la découpe…' }));
   try {
     const plan = await api(`/models/${encodeURIComponent(f.name)}/cut-plan?${q}`);
@@ -1829,42 +1829,86 @@ function prepBody() {
       ...(moved() ? { moves: mv.moves, shift: shiftXY() } : {}), ...(resized() ? { scales: mv.scales } : {}),
       pauses_mm: $('pauses').value.trim().split(/[;\s]+|,\s+/).map(v => +v.replace(',', '.')).filter(v => v > 0) };
 }
-/* AI picks and justifies the slicing settings before the cut; the panel fields show exactly what it chose */
-function iaApply(r) {
-  const faits = [];
-  if (r.usage) setUsage(r.usage, true);
-  if (r.qualite && cfg.qualities.includes(r.qualite)) { $('quality').value = r.qualite; faits.push('qualité ' + r.qualite); }
-  if (typeof r.remplissage === 'number') { $('infill').value = r.remplissage; $('infill').oninput(); faits.push('remplissage ' + r.remplissage + ' %'); }
-  if (r.supports) { $('supports').value = r.supports; $('supports').dispatchEvent(new Event('change')); faits.push('supports ' + r.supports); }
-  if (r.reglages && Object.keys(r.reglages).length) {
-    for (const [k, v] of Object.entries(r.reglages)) { const el = $('adv-' + k); if (el) el.value = v; }
-    advCount(); $('adv').open = true;
-    faits.push(Object.keys(r.reglages).length + ' réglage' + (Object.keys(r.reglages).length > 1 ? 's' : '') + ' fin' + (Object.keys(r.reglages).length > 1 ? 's' : ''));
-  }
-  if (Array.isArray(r.rotate) && (r.rotate[0] || r.rotate[1] || r.rotate[2])) faits.push('rotation ' + r.rotate.map(a => Math.round(a) + '°').join(' '));
-  return faits;
+/* « Contrôle CC2 »: what the server read back in the finished G-code */
+function controlCard(c, label = 'Contrôle CC2') {
+  if (!c?.points) return '';
+  const word = { ok: 'tout est bon', warn: 'à regarder', bad: 'ne lance pas' }[c.etat] || '';
+  return `<details class="ctrl ${c.etat}" ${c.etat === 'ok' ? '' : 'open'}><summary><i></i>${label} <b>${c.ok} / ${c.total}</b> · ${word}</summary>
+    <ul>${c.points.map(p => `<li class="${p.etat}"><i></i><div><b>${esc(p.titre)}</b><span>${esc(p.detail)}</span></div></li>`).join('')}</ul></details>`;
 }
-function iaNote(r, faits) {
-  const n = $('ia-note');
-  n.hidden = false; n.className = 'advice';
-  n.innerHTML = `<div class="ah"><span class="dot"></span>${faits.length ? "L'IA a réglé le tranchage : " + esc(faits.join(' · ')) : "L'IA n'a pas changé les réglages"}</div>`
-    + (r.explication ? `<p class="note">${esc(r.explication)}</p>` : '');
+
+/* a plan from « Tranchage IA » put in the form: the fields show exactly what will be sliced */
+function planApply(p) {
+  setUsage(p.usage, true);
+  if (cfg.qualities.includes(p.qualite)) $('quality').value = p.qualite;
+  if (typeof p.remplissage === 'number') { $('infill').value = p.remplissage; $('infill').oninput(); }
+  if (p.supports) { $('supports').value = p.supports; $('supports').dispatchEvent(new Event('change')); }
+  document.querySelectorAll('[data-adv]').forEach(el => { const v = p.reglages?.[el.dataset.adv]; el.value = v ?? ''; });
+  advCount();
+  if (Array.isArray(p.rotate) && p.rotate.length === 3) rotation = p.rotate.map(Number);   // longer: mirrored or stretched by hand, left as it is
+  if (p.hauteur) $('height').value = Math.round(p.hauteur * 10) / 10;
+  renderRot(); sizeNote(); markOrient();
 }
-$('go').onclick = async () => {
-  const top = Math.max(...Object.values(mapping)), go = $('go'), f = sel;
-  go.disabled = true; go.innerHTML = '<span class="spin"></span>Tranchage en cours…'; $('result').innerHTML = '';
+const SUP = { aucun: 'sans support', arbre: 'supports en arbre', arbre_fin: 'arbre fin', arbre_solide: 'arbre solide', colonnes: 'supports en colonnes' };
+const planTxtIa = p => [(cfg.usages || []).find(u => u.value === p.usage)?.label, p.qualite.replace(/^(\d\.\d+)mm.*/, (_, h) => h.replace('.', ',') + ' mm'),
+  p.remplissage != null ? p.remplissage + ' %' : '', SUP[p.supports], p.rotate?.[0] || p.rotate?.[1] ? 'pièce retournée' : '',
+  Object.keys(p.reglages || {}).length ? `${Object.keys(p.reglages).length} réglage${Object.keys(p.reglages).length > 1 ? 's' : ''} fin${Object.keys(p.reglages).length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+function iaShow(j, f) {
+  const n = $('ia-note'), rows = j.propositions || [], done = j.state === 'done';
+  n.hidden = false; n.className = 'advice ia';
+  n.innerHTML = `<div class="ah"><svg class="i"><use href="#i-ia"/></svg>${done ? 'Tranchage IA' : 'Tranchage IA en cours'}</div>
+    <ul class="ia-steps">${(j.etapes || []).map(e => `<li class="${e.etat}">${e.etat === 'encours' ? '<span class="spin"></span>' : '<i></i>'}<span>${esc(e.texte)}</span></li>`).join('')}</ul>
+    ${rows.map(r => { const on = j.choix === r.cle; return `<div class="ia-row ${on ? 'on' : ''}">
+      <div class="ia-h"><b>${esc(r.titre)}</b>${on ? '<span class="fbadge">Retenue</span>' : done && !r.erreur ? `<button class="btn" data-plan="${r.cle}">Utiliser</button>` : ''}</div>
+      <p class="ia-p">${esc(planTxtIa(r.plan))}</p>
+      ${r.erreur ? `<p class="ia-e">${esc(r.erreur)}</p>` : r.secondes ? `<div class="ia-n"><span><b>${dur(r.secondes)}</b></span><span><b>${fmtG(r.g)}</b></span><span>${euro(r.eur)}</span>${r.supports_part ? `<span>supports ${r.supports_part} %</span>` : ''}${r.changements ? `<span>${r.changements} changements</span>` : ''}</div>` : ''}
+      ${r.explication ? `<p class="note">${esc(r.explication)}</p>` : ''}${(r.remarques || []).length ? `<p class="ia-e warn">${esc(r.remarques.join(' '))}</p>` : ''}</div>`; }).join('')}
+    ${done ? `<p class="ia-end">${esc(j.pourquoi || '')}</p>` : ''}${j.attention ? `<p class="ia-end"><b>À surveiller :</b> ${esc(j.attention)}</p>` : ''}`;
+  n.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
+    if (sel !== f) return;
+    j.choix = b.dataset.plan; j.pourquoi = 'Choisi par toi.'; planApply(rows.find(r => r.cle === j.choix).plan); iaShow(j, f); slice(f);
+  });
+}
+const goLabel = { go: '<svg class="i"><use href="#i-layers"/></svg>Trancher', ia: '<svg class="i"><use href="#i-ia"/></svg>Tranchage IA' };
+const goBusy = (which, on) => {
+  $('go').disabled = $('go-ia').disabled = on;
+  $('go').innerHTML = on && which === 'go' ? '<span class="spin"></span>Tranchage en cours…' : goLabel.go;
+  $('go-ia').innerHTML = on && which === 'ia' ? '<span class="spin"></span>L\'IA travaille…' : goLabel.ia;
+};
+const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+$('go').onclick = () => { $('ia-note').hidden = true; slice(sel); };
+$('go-ia').onclick = async () => {
+  const f = sel; if (!f) return;
+  goBusy('ia', true); $('result').innerHTML = '';
+  iaShow({ etapes: [{ texte: 'Mesure de la pièce…', etat: 'encours' }] }, f);
+  document.querySelector('#steps [data-step="i"]').click();
+  let ok = false;
   try {
-    if ($('ia-tranche').checked) {
-      go.innerHTML = '<span class="spin"></span>L\'IA lit la pièce et règle le tranchage…';
-      const r = await api(`/models/${encodeURIComponent(f.name)}/slice-brain`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prepBody()) });
-      iaNote(r, iaApply(r));
-      go.innerHTML = '<span class="spin"></span>Tranchage en cours…';
+    let j = await api(`/models/${encodeURIComponent(f.name)}/tranche-ia`, post(prepBody()));
+    while (j.state === 'running') {
+      await new Promise(r => setTimeout(r, 700));
+      j = await api('/tranche-ia/' + j.id);
+      if (sel === f) iaShow(j, f);
     }
-    const r = await api(`/models/${encodeURIComponent(f.name)}/prepare-print`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prepBody()) });
+    if (j.state === 'error') throw new Error(j.error);
+    if (sel === f && j.choix) { planApply(j.propositions.find(r => r.cle === j.choix).plan); ok = true; }
+  } catch (e) {
+    if (sel === f) { const n = $('ia-note'); n.hidden = false; n.className = 'advice bad';
+      n.innerHTML = `<div class="ah"><span class="dot"></span>Tranchage IA impossible</div><div class="w"><p>${esc(/^(Not Found|Method Not Allowed)$/.test(e.message) ? 'L\'atelier tourne encore avec son ancienne version : redémarre-le.' : e.message)}</p></div>`; }
+  }
+  goBusy('ia', false);
+  if (ok) await slice(f);
+};
+async function slice(f) {
+  goBusy('go', true); $('result').innerHTML = '';
+  try {
+    const r = await api(`/models/${encodeURIComponent(f.name)}/prepare-print`, post(prepBody()));
+    if (sel !== f) { goBusy('go', false); loadFiles(); return toast(`${nice(f.name)} : tranché, il est dans « Prêts »`, 'ok'); }   // another model was opened meanwhile
     if (r.split) { renderPieces(r); return; }
     const max = Math.max(...r.slots.map(s => s.metres), .01), g = r.gcode[0];
     $('result').innerHTML = `<div class="result"><div class="stats"><div class="stat"><div class="v">${esc(shortTime(r.time))}</div><div class="k">durée estimée</div></div>
       <div class="stat"><div class="v">${r.layers ?? '–'}</div><div class="k">couches</div></div><div class="stat"><div class="v">${r.usage ? fmtG(r.usage.g) : (r.total_m ?? r.filament_m ?? '–') + ' m'}</div><div class="k">${r.usage ? 'filament · ' + euro(r.usage.eur) : 'filament'}</div></div></div>
+      ${durSec(r.time) ? `<p class="note duree-reelle" style="margin:0 0 8px" title="${esc(dureesNote())}">⏱ ${reelTxt(durSec(r.time))} · ${finTxt(durSec(r.time))}</p>` : ''}
       ${r.slots.length > 1 ? `<p class="note" style="margin:0 0 8px">${r.colour_changes} changements de couleur · dont purge ${(r.purge_m || []).reduce((a, b) => a + b, 0).toFixed(1)} m · mode ${({ economie: 'Économie', equilibre: 'Équilibré', qualite: 'Qualité', sans_purge: 'Sans purge' })[r.mode] || ''}${r.ordre === 'suite' ? ' · pièces les unes après les autres' : ''}</p>` : ''}
       ${r.temps && (r.temps.bed || (r.temps.nozzle || []).length) ? `<p class="note" style="margin:0 0 8px">${(r.temps.nozzle || []).length ? `buse ${[...new Set(r.temps.nozzle)].join(' / ')} °C` : ''}${(r.temps.nozzle || []).length && r.temps.bed ? ' · ' : ''}${r.temps.bed ? `plateau ${r.temps.bed} °C (première couche)` : ''} — températures du profil Elegoo donc optimales</p>` : ''}
       ${r.slots.map(s => `<div class="use"><span class="tag"><i style="background:${s.colour}"></i>${s.slot}</span><span class="fn" ${s.buse ? `title="buse ${s.buse} °C"` : ''}>${esc(s.filament)}${s.buse ? ` · ${s.buse} °C` : ''}</span><span class="bar"><i style="width:${100 * s.metres / max}%;background:${s.colour}"></i></span><span style="width:52px;text-align:right">${s.metres} m</span></div>`).join('')}
@@ -1872,18 +1916,20 @@ $('go').onclick = async () => {
       ${r.colour_changes > 150 && printMode === 'economie' ? `<div class="warnline">⚠ ${r.colour_changes} changements de couleur : sans tour d'essuyage, des bavures et un marbrage sont probables. Le mode Équilibré (tour d'essuyage) les évite.</div>` : ''}
       ${(r.pauses || []).map(p => `<div class="warnline" style="color:var(--dim)">⏸ Pause après la couche ${p.layer - 1} (${p.run > 1 ? `pièce ${p.run} · ` : ''}pièce à ${p.z} mm), demandée à ${p.mm} mm</div>`).join('')}
       ${r.warnings.map(w => `<div class="warnline">⚠ ${esc(w)}</div>`).join('')}
+      ${controlCard(r.controle)}
       <p class="note" style="margin:10px 0 0">Fichier : ${esc(g)}</p>
       <button class="btn block" id="see-paths" style="margin-top:10px"><svg class="i"><use href="#i-layers"/></svg>Voir le tranchage couche par couche</button>${sendBlock(g)}</div>`;
     bindSend(); loadFiles(); lastGcode = g; $('viewtabs').hidden = false;
     $('see-paths').onclick = () => showPaths(g);
   } catch (e) { $('result').innerHTML = `<div class="result" style="border-color:var(--bad)"><b style="color:var(--bad)">Tranchage impossible</b><p class="note" style="margin:6px 0 0">${esc(e.message)}</p></div>`; }
-  go.disabled = false; go.innerHTML = '<svg class="i"><use href="#i-layers"/></svg>Trancher';
-};
+  goBusy('go', false);
+  if (sel === f) $('result').scrollIntoView({ block: 'nearest' });
+}
 
 /* cut into pieces: one row per piece */
 function renderPieces(r) {
   const row = (label, p, extra = '') => `<div class="crow" style="border-top:1px solid var(--line);padding:10px 0">
-    <div style="flex:1;min-width:0"><div style="font-weight:600">${label}</div><div class="note" style="margin:0">${extra}${esc(shortTime(p.time))} · ${p.total_m ?? p.filament_m} m</div></div>
+    <div style="flex:1;min-width:0"><div style="font-weight:600">${label}</div><div class="note" style="margin:0">${extra}${esc(shortTime(p.time))} · ${p.total_m ?? p.filament_m} m${p.controle ? ` · <span class="${p.controle.etat === 'ok' ? 'ok-t' : 'bad-t'}" title="${esc(p.controle.points.filter(x => x.etat !== 'ok').map(x => x.titre + ' : ' + x.detail).join(' ') || 'G-code relu : tout est bon')}">contrôle ${p.controle.ok}/${p.controle.total}</span>` : ''}</div></div>
     <div style="display:flex;gap:2px;flex:none">
     <button class="btn ghost" data-paths="${esc(p.gcode[0])}" title="Voir le tranchage"><svg class="i"><use href="#i-layers"/></svg></button>
     <button class="btn ghost" data-send="upload" data-file="${esc(p.gcode[0])}" title="Envoyer à l'imprimante" ${ctx.control ? '' : 'disabled'}><svg class="i"><use href="#i-send"/></svg></button>
@@ -1891,6 +1937,7 @@ function renderPieces(r) {
   const time = r.pieces.reduce((a, p) => a + durSec(p.time), 0) + (r.pins ? durSec(r.pins.time) : 0);
   $('result').innerHTML = `<div class="result"><div class="stats"><div class="stat"><div class="v">${r.pieces.length}</div><div class="k">${r.by_colour ? 'plateaux' : 'pièces'}</div></div>
     <div class="stat"><div class="v">${dur(time)}</div><div class="k">au total</div></div><div class="stat"><div class="v">${r.usage ? fmtG(r.usage.g) : r.total_m + ' m'}</div><div class="k">${r.usage ? 'filament · ' + euro(r.usage.eur) : 'filament'}</div></div></div>
+    ${time ? `<p class="note duree-reelle" title="${esc(dureesNote())}">⏱ Au total ${reelTxt(time)}, pièces imprimées l'une après l'autre.</p>` : ''}
     ${stockLines(r.usage)}
     ${r.by_colour ? '<p class="note">Un plateau par couleur, une seule bobine chacun : charge la couleur indiquée, imprime, puis passe au suivant. Colle les pièces à la fin.</p>'
       : `<p class="note">Coupes : ${r.planes.map(planTxt).join(', ')}. Imprime les pièces une par une, puis assemble-les avec les chevilles et un peu de colle.</p>`}
@@ -1902,7 +1949,7 @@ function renderPieces(r) {
     ${ctx.control ? '' : '<p class="note" style="margin:8px 0 0">Lecture seule : relance avec <code>cc2 --control dash</code> pour envoyer.</p>'}</div>`;
   $('result').querySelectorAll('[data-paths]').forEach(b => b.onclick = () => { lastGcode = b.dataset.paths; $('viewtabs').hidden = false; showPaths(b.dataset.paths); });
   bindSend(); loadFiles();
-  const go = $('go'); go.disabled = false; go.innerHTML = '<svg class="i"><use href="#i-layers"/></svg>Trancher';
+  goBusy('go', false);
 }
 
 /* sending */
@@ -1910,6 +1957,7 @@ function sendBlock(name) {
   const off = !ctx.control;
   return `<div class="actions">
     <button class="btn primary" data-send="start" data-file="${esc(name)}" ${off ? 'disabled' : ''}><svg class="i"><use href="#i-play"/></svg>Imprimer maintenant</button>
+    <button class="btn" data-send="plan" data-file="${esc(name)}" ${off ? 'disabled' : ''} title="Choisir l'heure de départ : l'atelier la lancera tout seul"><svg class="i"><use href="#i-clock"/></svg>Programmer…</button>
     <div class="two"><button class="btn" data-send="upload" data-file="${esc(name)}" ${off ? 'disabled' : ''}><svg class="i"><use href="#i-send"/></svg>Envoyer</button>
     <a class="btn" href="/lab/api/models/${encodeURIComponent(name)}" download><svg class="i"><use href="#i-download"/></svg>Télécharger</a></div>
     <button class="btn ghost block" data-queue="${esc(name)}"><svg class="i"><use href="#i-plus"/></svg>Ajouter à la file d'attente</button>
@@ -1921,10 +1969,10 @@ function stockLines(u) {
 }
 /* start dialog: the CC2's own options and which CANVAS spool feeds each colour */
 let launchCtx = null;
-async function launchFile(name, { upload, button, onStarted }) {
+async function launchFile(name, { upload, button, onStarted, programmer }) {
   let plan;
   try { plan = await api('/print/plan/' + encodeURIComponent(name)); } catch (e) { toast(e.message, 'bad'); return; }
-  launchCtx = { name, upload, button, plan, onStarted };
+  launchCtx = { name, upload, button, plan, onStarted, programmer: !!programmer };
   // the model's name, not the G-code's (profile and plate suffixes)
   $('ln-t').textContent = name.replace(/\.gcode$/, '').replace(/(_canvas)?_\d+(\.\d+)?mm_.*?(_p(\d+))?$/, (m, c, p, q, n) => n ? ` · plateau ${n}` : '');
   $('ln-t').title = name;
@@ -1958,6 +2006,8 @@ async function launchFile(name, { upload, button, onStarted }) {
   checkTypes();
   const st = plan.stock;
   $('ln-stock').innerHTML = st?.trays ? `<p class="note" style="margin:0">Filament : ${fmtG(st.g)} · ${euro(st.eur)}</p>` + stockLines(st) : '';
+  $('ln-at').value = ''; $('ln-silence').checked = $('ln-noir').checked = false; launchAt();
+  launchDuree(plan.estim_s);
   const o = plan.options;
   $('ln-level').checked = o.bedlevel_force && !plan.tools.some(t => /TPU/i.test(t.type)); $('ln-check').checked = o.printer_check; $('ln-video').checked = o.delay_video;
   document.querySelectorAll('#ln-layout button').forEach(b => b.classList.toggle('on', b.dataset.layout === o.print_layout));
@@ -1971,6 +2021,28 @@ async function launchFile(name, { upload, button, onStarted }) {
     .catch(e => toast(e.message, 'bad'));
   $('ln-more').open = false; launchSummary();
   $('launch').showModal();
+  if (programmer) { $('ln-at').scrollIntoView({ block: 'center' }); $('ln-at').focus({ preventScroll: true }); }
+}
+/* how long it will really take, and until when it can start to be done by a given hour */
+const AVANT_KEY = 'cc2-finir-avant';
+async function launchDuree(s) {
+  await dureesReady;
+  $('ln-duree').hidden = !(s > 0); if (!(s > 0)) return;
+  $('ln-duree-t').textContent = `⏱ ${dur(s)} estimées, ${reelTxt(s)} · ${finTxt(s)}.`;
+  $('ln-duree-t').title = dureesNote();
+  const avant = $('ln-avant');
+  avant.value = localStorage.getItem(AVANT_KEY) || '';
+  const show = () => {
+    if (avant.value) localStorage.setItem(AVANT_KEY, avant.value); else localStorage.removeItem(AVANT_KEY);
+    const a = avant.value && lancerAvant(s, avant.value);
+    $('ln-avant-t').innerHTML = !a ? ''
+      : (a.trop_tard ? `<span style="color:var(--warn)">⚠ Pas avant ${hm(a.proche)} : lancée maintenant, elle peut finir jusqu'à ${hm(a.fin_tot)}.</span><br>` : '')
+        + `Pour finir avant ${hm(a.cible)}, lance-la <b>avant ${hm(a.limite)}</b> (le cas le plus lent de la fourchette).`
+        + (a.limite - Date.now() > 120000 ? ` <button class="btn ghost" id="ln-avant-prog" type="button">Programmer le départ à ${hm(a.limite)}</button>` : '');
+    const bp = $('ln-avant-prog');
+    if (bp) bp.onclick = () => { launchCtx.atExact = a.limite; $('ln-at').value = hhmm(a.limite); launchAt(); };
+  };
+  avant.oninput = show; show();
 }
 /* folded options, said in one line */
 function launchSummary() {
@@ -1998,11 +2070,57 @@ function colourName(hex) {
   if (h < 290) return 'Violet';
   return 'Rose';
 }
-$('ln-go').onclick = async () => {
-  const { name, upload, button, plan } = launchCtx, go = $('ln-go');
+function launchBody() {
+  const { name, plan } = launchCtx;
   const slot_map = plan.tools.length && plan.trays.length ? plan.tools.map((t, i) => ({ t: t.t, tray_id: +$('ln-map').querySelector(`[data-map="${i}"]`).value })) : null;
-  const body = { filename: name, slot_map, bedlevel_force: $('ln-level').checked, printer_check: $('ln-check').checked, delay_video: $('ln-video').checked,
+  return { filename: name, slot_map, bedlevel_force: $('ln-level').checked, printer_check: $('ln-check').checked, delay_video: $('ln-video').checked,
     print_layout: document.querySelector('#ln-layout button.on')?.dataset.layout || 'A', remember: $('ln-remember').checked };
+}
+/* « Lancer à… »: the next time the clock shows hh:mm; the workshop checks printer, plate and file again then */
+const nextAt = (hhmm, now = Date.now()) => { const [h, m] = String(hhmm).split(':').map(Number); if (Number.isNaN(h)) return null;
+  const d = new Date(now); d.setHours(h, m || 0, 0, 0); if (d.getTime() <= now + 60000) d.setDate(d.getDate() + 1); return d.getTime(); };
+const hhmm = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/* the chosen start: the exact date when it came from « finir avant » (it may be days ahead), else the next hh:mm */
+const atValue = () => !$('ln-at').value ? null : launchCtx?.atExact && hhmm(launchCtx.atExact) === $('ln-at').value && launchCtx.atExact > Date.now() + 60000 ? launchCtx.atExact : nextAt($('ln-at').value);
+function launchAt() {
+  const at = atValue(), s = launchCtx?.plan?.estim_s;
+  const f = !$('ln-nuit').hidden && $('ln-silence').checked ? durees.silencieux : durees; // silent: its own range
+  // opened with « Programmer… »: only « Programmer » (no big « Lancer » to tap by mistake), active once an hour is set
+  const prog = !!launchCtx?.programmer;
+  $('ln-go').hidden = prog; $('ln-prog').classList.toggle('primary', prog);
+  $('ln-prog').hidden = !at && !prog; $('ln-prog').disabled = !ctx.control || !at;
+  $('ln-at-t').innerHTML = !at ? '' : `Départ ${hm(at)}${s > 0 ? ` · fin entre ${hm(at + s * f.bas * 1000)} et ${hm(at + s * f.haut * 1000)}${f !== durees ? ' en silencieux' : ''}` : ''}.
+    <br><small>À l'heure dite, l'atelier vérifie que l'imprimante est libre et que la caméra voit le plateau vide ; sinon il ne lance pas et te prévient.</small>`;
+  const nuit = !at; if ($('ln-nuit').hidden !== nuit) { $('ln-nuit').hidden = nuit; return launchAt(); }
+  launchNuit();
+}
+/* night options of a scheduled start: said plainly what they cost */
+function launchNuit() {
+  const on = !$('ln-nuit').hidden, sil = on && $('ln-silence').checked, noir = on && $('ln-noir').checked;
+  $('ln-nuit-t').innerHTML = [
+    sil ? '🔈 Silencieux = vitesse 50 % dès que l\'impression commence (après chauffe et nivellement) : <b>bien plus long</b>. '
+      + (durees.silencieux.defaut
+        ? `Pas encore mesuré sur ta CC2${durees.silencieux.n ? ` (${durees.silencieux.n} impression${durees.silencieux.n > 1 ? 's' : ''} sur 3)` : ''} : l'heure de fin ci-dessus est une supposition (${Math.round(durees.silencieux.bas * 100)} à ${Math.round(durees.silencieux.haut * 100)} % de l'estimation). Chaque impression en silencieux est mesurée pour l'affiner.`
+        : `Mesuré sur tes ${durees.silencieux.n} impressions en silencieux : ${Math.round(durees.silencieux.bas * 100)} à ${Math.round(durees.silencieux.haut * 100)} % de l'estimation.`) : '',
+    noir ? '🌙 Lumière éteinte au départ et laissée éteinte : la caméra ne voit plus rien, donc <b>pas de surveillance IA des ratés ni de timelapse</b> pour cette impression.' : '',
+  ].filter(Boolean).join('<br>');
+}
+$('ln-silence').onchange = launchAt; $('ln-noir').onchange = launchNuit;
+$('ln-at').oninput = launchAt;
+$('ln-prog').onclick = async () => {
+  const at = atValue(); if (!at) return;
+  const b = $('ln-prog'); b.disabled = true;
+  try {
+    await api('/programme', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CC2-Jeton': ctx.jeton || '' },
+      body: JSON.stringify({ at: at / 1000, launch: launchBody(), silencieux: $('ln-silence').checked, lumiere_eteinte: $('ln-noir').checked }) });
+    $('launch').close(); toast(`Programmée : départ ${hm(at)}. Tu peux l'annuler dans l'onglet Imprimante.`, 'ok');
+    window.dispatchEvent(new Event('cc2-programme'));
+  } catch (e) { toast('Programmation impossible : ' + e.message, 'bad'); }
+  b.disabled = !ctx.control;
+};
+$('ln-go').onclick = async () => {
+  const { name, upload, button } = launchCtx, go = $('ln-go');
+  const body = launchBody();
   go.disabled = true; go.innerHTML = '<span class="spin"></span>' + (upload ? 'Envoi…' : 'Lancement…');
   if (button) button.disabled = true;
   try {
@@ -2027,6 +2145,7 @@ function bindSend() {
   document.querySelectorAll('[data-send]').forEach(b => b.onclick = async () => {
     const start = b.dataset.send === 'start', name = b.dataset.file;
     if (start) return launchFile(name, { upload: true, button: b });
+    if (b.dataset.send === 'plan') return launchFile(name, { upload: true, button: b, programmer: true });
     b.disabled = true; const label = b.innerHTML; b.innerHTML = '<span class="spin"></span>Envoi…';
     try {
       const blob = await (await fetch('/lab/api/models/' + encodeURIComponent(name))).blob(), fd = new FormData();
@@ -2250,4 +2369,4 @@ $('asm-go').onclick = async () => {
 
 
 
-export { buildPaths, miniViewer, MODE_NOTE, WF_LABEL, advCount, advValues, adviceSeq, adviceTimer, analysis, applyFix, asmSlots, b64, bindSend, cam, controls, current, drawLayers, drop, files, frame, framedFor, grid, hint, infillTouched, info, jobTimer, lastGcode, launchCtx, launchFile, loadAdvice, loadFiles, makeKey, makeKinds, mapString, mapping, matchSpools, mview, paths, pathsFor, phone, plateMat, pollJobs, prepBody, preview, previewKey, printMode, printUsage, renderAdvanced, renderAsm, renderColours, renderFiles, renderMake, renderMode, renderPieces, renderRot, renderUsages, rotatedSize, rotation, scene, scheduleAdvice, sel, select, sendBlock, setUsage, setView, show, showCut, showPaths, sizeNote, stage, stockLines, trays, upload, wfFields };
+export { xform, rotation as turned, colourName, needs, palString, buildPaths, miniViewer, MODE_NOTE, WF_LABEL, advCount, advValues, adviceSeq, adviceTimer, analysis, applyFix, asmSlots, b64, bindSend, cam, controls, current, drawLayers, drop, files, frame, framedFor, grid, hint, infillTouched, info, jobTimer, lastGcode, launchCtx, launchFile, loadAdvice, loadFiles, makeKey, makeKinds, mapString, mapping, matchSpools, mview, paths, pathsFor, phone, plateMat, pollJobs, prepBody, preview, previewKey, printMode, printUsage, renderAdvanced, renderAsm, renderColours, renderFiles, renderMake, renderMode, renderPieces, renderRot, renderUsages, rotatedSize, rotation, scene, scheduleAdvice, sel, select, sendBlock, setUsage, setView, show, showCut, showPaths, sizeNote, stage, stockLines, trays, upload, wfFields };

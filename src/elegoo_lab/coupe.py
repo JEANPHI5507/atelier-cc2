@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from . import gcode_preview
+from . import gcode_preview, sante
 
 BIN_MM = 1.0  # width of one column of the front view
 MAX_SECTION = 5000  # lines kept for the layer seen from above
@@ -22,7 +22,7 @@ MAX_SECTION = 5000  # lines kept for the layer seen from above
 
 @lru_cache(maxsize=4)
 def _load(path: str, _mtime: float) -> dict[str, Any]:
-    d = gcode_preview.extract(Path(path))
+    d = gcode_preview.cached(Path(path))
     k = 1 / d["scale"]
     seg = (
         np.frombuffer(base64.b64decode(d["segments"]), "<i2").reshape(-1, 4).astype(np.float32) * k
@@ -85,6 +85,9 @@ def _load(path: str, _mtime: float) -> dict[str, Any]:
         "tool": tool,
         "starts": starts,
     }
+
+
+sante.a_vider(_load.cache_clear)
 
 
 def coupe(path: Path, layer: int, front: bool = True) -> dict[str, Any]:

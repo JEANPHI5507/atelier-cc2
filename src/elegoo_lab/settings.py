@@ -270,3 +270,43 @@ def build(
         else:
             raise ValueError(f"réglage inconnu « {name} »")
     return proc, fil
+
+
+FLEXIBLE = ("TPU",)
+
+
+def check_materials(
+    filaments: list[str], plate: str = DEFAULT_PLATE, advanced: dict[str, Any] | None = None
+) -> list[str]:
+    """The spools really used against the plate and against each other. A 0 °C plate in Elegoo's profile means
+    « not made for this plate »: OrcaSlicer's window refuses it, its command line slices with a cold bed (seen
+    2026-12-25: PLA on the engineering plate, PETG on the cool plate). Raises then; returns milder warnings.
+    """
+    names = list(dict.fromkeys(filaments))
+    forced = (advanced or {}).get("temp_plateau") not in (None, "")
+    beds: dict[str, float] = {}
+    for name in names:
+        prof = slicer.filament_values(name)
+        temp = lambda key, prof=prof: float((prof.get(key) or ["0"])[0] or 0)  # noqa: E731
+        beds[name] = temp(PLATES[plate][1])
+        if beds[name] <= 0 and not forced:
+            good = [label for _, key, label in PLATES.values() if temp(key) > 0]
+            raise ValueError(
+                f"{name} n'est pas prévu pour « {PLATES[plate][2]} » : le plateau resterait froid et la pièce se "
+                f"décollerait. Choisis {' ou '.join(good)}."
+            )
+    warnings = []
+    if len(names) > 1:
+        flex = [n for n in names if any(x in n.upper() for x in FLEXIBLE)]
+        if flex:
+            warnings.append(
+                f"{flex[0]} avec une autre matière : le TPU ne passe pas par le CANVAS et tient mal sur les autres "
+                "plastiques. Imprime-le seul, en suivant la procédure TPU d'Elegoo (tube PTFE et adaptateur)."
+            )
+        elif not forced and max(beds.values()) - min(beds.values()) > 10:
+            warnings.append(
+                "Ces matières demandent des plateaux très différents ("
+                + ", ".join(f"{n} {t:.0f} °C" for n, t in beds.items())
+                + ") : l'une des deux risque de mal tenir."
+            )
+    return warnings

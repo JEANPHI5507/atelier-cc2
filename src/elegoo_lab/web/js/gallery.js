@@ -16,9 +16,10 @@ async function loadGallery() {
       ${e.bilan ? `<div class="m" style="color:${e.bilan.issues?.length ? 'var(--warn)' : 'var(--ok)'}">${e.bilan.issues?.length ? 'Bilan : ' + esc((e.bilan.titres || e.bilan.issues).join(', ').toLowerCase()) : '✓ Bilan : réussie'}${e.bilan.notes?.global !== undefined ? ' · ' + e.bilan.notes.global + ' / 5' : ''}</div>` : ''}
       ${e.alertes?.length ? `<div class="m" style="color:var(--warn)">⚠ ${e.alertes.length} alerte${e.alertes.length > 1 ? 's' : ''} de l'IA</div>` : ''}</div>
       <div class="gacts">${e.issue === 'en cours' ? '<span class="note" style="margin:0;align-self:center">Vidéo prête à la fin de l\'impression</span>' : ''}${e.dans_bibliotheque && e.issue !== 'en cours' ? `<button class="btn" data-greprint="${esc(e.fichier)}" ${ctx.control ? '' : 'disabled'}><svg class="i"><use href="#i-play"/></svg>Réimprimer</button>` : ''}
-      ${e.video ? `<a class="btn ghost" href="${galUrl(e, e.video)}" download title="Télécharger la vidéo"><svg class="i"><use href="#i-download"/></svg></a>` : ''}
+      ${e.issue !== 'en cours' && (e.video || e.photo) ? `<button class="btn" data-gshort="${i}" title="Monter un Short YouTube vertical">${e.short ? '✓ Short' : 'Short'}</button>` : ''}
       ${e.issue !== 'en cours' ? `<button class="btn" data-gbilan="${i}">${e.bilan ? '✓ Bilan' : 'Bilan'}</button>` : ''}
-      <button class="btn ghost" data-gdel="${esc(e.id)}" title="Supprimer"><svg class="i"><use href="#i-trash"/></svg></button></div></div>`; }).join('')
+      <span class="gico">${e.video ? `<a class="btn ghost" href="${galUrl(e, e.video)}" download title="Télécharger la vidéo"><svg class="i"><use href="#i-download"/></svg></a>` : ''}
+      <button class="btn ghost" data-gdel="${esc(e.id)}" title="Supprimer"><svg class="i"><use href="#i-trash"/></svg></button></span></div></div>`; }).join('')
     : '<div class="empty" style="grid-column:1/-1">Aucune impression pour l\'instant. Chaque impression lancée apparaîtra ici avec sa vidéo en accéléré, sa photo et son coût.</div>';
   $('gal-list').querySelectorAll('[data-gview]').forEach(b => b.onclick = () => {
     const e = list[+b.dataset.gview];
@@ -35,6 +36,7 @@ async function loadGallery() {
   });
   $('gal-list').querySelectorAll('[data-greprint]').forEach(b => b.onclick = () => sendAndStart(b.dataset.greprint, b));
   $('gal-list').querySelectorAll('[data-gbilan]').forEach(b => b.onclick = () => openBilan(list[+b.dataset.gbilan]));
+  $('gal-list').querySelectorAll('[data-gshort]').forEach(b => b.onclick = () => openShort(list[+b.dataset.gshort]));
 }
 $('vid').addEventListener('close', () => { $('vid-v').pause(); });
 /* after a print: what to do now, what went wrong, the correction kept for next time */
@@ -115,6 +117,86 @@ async function openBilan(e) {
   };
   $('bilan').showModal();
 }
+/* a YouTube Short from the print: texts to adjust, two phone clips to add, ffmpeg does the cutting (short.py) */
+const SH_TEXTS = ['titre', 'accroche', 'demande', 'fin', 'voix'];
+let shEntry = null;
+async function openShort(e) {
+  shEntry = e;
+  const st = await api(`/galerie/${encodeURIComponent(e.id)}/short/etat`).catch(err => { toast(err.message, 'bad'); return null; });
+  if (!st) return;
+  $('sh-t').textContent = nice(e.fichier);
+  SH_TEXTS.forEach(k => { $('sh-' + k).value = st.textes[k] || ''; });
+  shClips(st.clips); shResult(st.short ? { youtube: st.youtube } : null);
+  $('sh-st').checked = st.sous_titres !== false;
+  shVoices(st.voix);
+  $('short').showModal();
+}
+/* Mistral's French voices, asked through vibe once per page */
+let shVoiceList = null;
+async function shVoices(current) {
+  const sel = $('sh-voice');
+  sel.innerHTML = `<option value="${esc(current)}">${esc(current)}</option>`; sel.value = current;
+  if (!shVoiceList) shVoiceList = await api('/short/voix').catch(err => { sel.title = err.message; return null; });
+  if (!shVoiceList?.length) return;
+  sel.innerHTML = shVoiceList.map(v => `<option value="${esc(v.slug)}">${esc(v.nom)}${v.tons?.length ? ' · ' + esc(v.tons.join(', ')) : ''}</option>`).join('');
+  sel.value = shVoiceList.some(v => v.slug === current) ? current : shVoiceList[0].slug;
+}
+function shResult(r) {
+  const v = $('sh-v'), url = r && `${galUrl(shEntry, 'short.mp4')}?v=${Date.now()}`;
+  v.hidden = !r; $('sh-empty').hidden = !!r; $('sh-dl').hidden = !r; $('sh-yt').hidden = !r;
+  if (r) { v.src = url; $('sh-dl').href = url; $('sh-dl').download = nice(shEntry.fichier).replace(/[^\w\- ]+/g, '').trim().replace(/ +/g, '_') + '_short.mp4';
+    $('sh-yt-t').value = r.youtube.titre; $('sh-yt-d').value = r.youtube.description; }
+  else v.removeAttribute('src');
+  $('sh-go').textContent = r ? 'Remonter' : 'Monter le Short';
+}
+function shClips(clips) {
+  ['debut', 'fin'].forEach(c => {
+    const row = $('sh-clip-' + c), inp = row.querySelector('input');
+    row.querySelector('.sh-st').textContent = clips[c] ? '✓ ajouté' : '';
+    row.querySelector('[data-drop]').hidden = !clips[c];
+    inp.value = '';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      row.querySelector('.sh-st').textContent = 'Envoi…';
+      const fd = new FormData(); fd.append('file', f);
+      try { await api(`/galerie/${encodeURIComponent(shEntry.id)}/clip/${c}`, { method: 'POST', body: fd }); clips[c] = true; toast('Clip ajouté : remonte le Short pour l\'inclure.', 'ok'); }
+      catch (err) { toast(err.message, 'bad'); }
+      shClips(clips);
+    };
+    row.querySelector('[data-drop]').onclick = async () => {
+      await api(`/galerie/${encodeURIComponent(shEntry.id)}/clip/${c}`, { method: 'DELETE' }).catch(err => toast(err.message, 'bad'));
+      clips[c] = false; shClips(clips);
+    };
+  });
+}
+$('sh-go').onclick = async () => {
+  const b = $('sh-go'), was = b.textContent;
+  b.disabled = true; b.textContent = $('sh-voix').value.trim() ? 'Montage et voix en cours…' : 'Montage en cours…';
+  try {
+    const r = await api(`/galerie/${encodeURIComponent(shEntry.id)}/short`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ textes: Object.fromEntries(SH_TEXTS.map(k => [k, $('sh-' + k).value])), voix: $('sh-voice').value || null, sous_titres: $('sh-st').checked }) });
+    shResult(r); toast(`Short prêt : ${String(r.duree).replace('.', ',')} s.`, 'ok'); loadGallery();
+    (r.avertissements || []).forEach(w => toast(w, 'bad'));
+  } catch (err) { toast(err.message, 'bad'); b.textContent = was; }
+  b.disabled = false;
+};
+$('sh-ia').onclick = async () => {
+  const b = $('sh-ia'), was = b.innerHTML;
+  b.disabled = true; b.textContent = 'L\'IA regarde la pièce…';
+  try {
+    const r = await api(`/galerie/${encodeURIComponent(shEntry.id)}/short/ecrire`, { method: 'POST' });
+    SH_TEXTS.forEach(k => { $('sh-' + k).value = r.textes[k] || ''; });
+    $('sh-yt-t').value = r.youtube.titre; $('sh-yt-d').value = r.youtube.description; $('sh-yt').hidden = false;
+    toast(`Textes écrits par ${r.modele} : relis-les, puis monte le Short.`, 'ok');
+  } catch (err) { toast(err.message, 'bad'); }
+  b.disabled = false; b.innerHTML = was;
+};
+document.querySelectorAll('#short [data-copy]').forEach(b => b.onclick = async () => {
+  const el = $(b.dataset.copy);
+  try { await navigator.clipboard.writeText(el.value); } catch { el.select(); document.execCommand('copy'); }   // no clipboard API over plain http on the LAN
+  toast('Copié', 'ok');
+});
+$('short').addEventListener('close', () => { $('sh-v').pause(); });
 async function sendAndStart(name, b) { return launchFile(name, { upload: true, button: b }); }
 
 

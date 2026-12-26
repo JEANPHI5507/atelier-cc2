@@ -11,13 +11,14 @@ import json
 import re
 import subprocess
 import tempfile
+import threading
 import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from . import catalog, config
+from . import catalog, config, controle
 
 TOOLS = config.ROOT / "tools" / "orcaslicer"
 DEFAULT_NOZZLE = "0.4"
@@ -28,6 +29,11 @@ MESH_INPUT = {".stl", ".3mf", ".obj", ".step", ".stp"}
 
 class SliceError(RuntimeError):
     pass
+
+
+class PathConflictError(SliceError):
+    """OrcaSlicer's command line found two toolpaths in each other's way (-101, code 155): most often the wiping
+    tower, which has no room left beside a wide part. Worth one retry without it."""
 
 
 class SupportNeededError(SliceError):
@@ -69,6 +75,23 @@ def _flat(name: str) -> dict[str, Any]:
     d = _index()[name]
     base = _flat(d["inherits"]) if d.get("inherits") else {}
     return {**base, **{k: v for k, v in d.items() if k not in ("inherits", "_path")}}
+
+
+# a per-object raft spreads past its piece and, on a full plate, onto the next one: OrcaSlicer's command line
+# then refuses the whole plate ("gcode path conflicts", -101) where Bambu Studio only warns
+_SLICES = threading.BoundedSemaphore(2)  # OrcaSlicer takes every core and up to a GB: two at once, no more
+_NOT_PER_OBJECT = {"raft_layers"}
+
+
+def object_settings(settings: dict[str, str]) -> dict[str, str]:
+    """The per-object settings of a 3MF that OrcaSlicer takes: Bambu Studio's own keys (skin_infill_density...)
+    make it fail. All of them when OrcaSlicer is missing here: nothing slices then, the file just keeps them.
+    """
+    try:
+        known = _flat(f"{DEFAULT_QUALITY} @Elegoo CC2 {DEFAULT_NOZZLE} nozzle")
+    except (SliceError, KeyError, OSError):
+        return dict(settings)
+    return {k: v for k, v in settings.items() if k in known and k not in _NOT_PER_OBJECT}
 
 
 def machine_profile(nozzle: str) -> Path:
@@ -124,14 +147,8 @@ def _filament_path(short: str) -> Path:
     return Path(_index()[name]["_path"])
 
 
-PALETTE = ["#E53935", "#1E88E5", "#43A047", "#FDD835"]
-
-
-def _user_filament(
-    short: str, colour: str, dest: Path, overrides: dict[str, Any] | None = None
-) -> Path:
-    """Flattened copy of an Elegoo filament with its own colour: the slicer only registers
-    several filaments when each one is a self-contained file with a distinct colour."""
+def filament_values(short: str) -> dict[str, Any]:
+    """The flattened profile of a filament, the user's own limits applied on top."""
     own = catalog.profiles().get(short)
     base = own["base"] if own else short
     _filament_path(base)  # validates the name
@@ -142,6 +159,18 @@ def _user_filament(
             for k, v in (own or {}).get("reglages", {}).items()
         }
     )
+    return f
+
+
+PALETTE = ["#E53935", "#1E88E5", "#43A047", "#FDD835"]
+
+
+def _user_filament(
+    short: str, colour: str, dest: Path, overrides: dict[str, Any] | None = None
+) -> Path:
+    """Flattened copy of an Elegoo filament with its own colour: the slicer only registers
+    several filaments when each one is a self-contained file with a distinct colour."""
+    f = filament_values(short)
     f.update(
         {
             "type": "filament",
@@ -302,6 +331,7 @@ class Result:
         default_factory=dict
     )  # nozzle per tool and bed, from the sliced profile
     warnings: list[str] = field(default_factory=list)
+    controle: dict[str, Any] = field(default_factory=dict)  # what controle.py read in the G-code
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -315,6 +345,7 @@ class Result:
             "temps": self.temps,
             "total_m": round((self.filament_m or 0) + sum(self.purge_m), 2),
             "warnings": self.warnings,
+            "controle": self.controle,
         }
 
 
@@ -426,9 +457,10 @@ def slice_model(
             str(model.resolve()),
         ]  # cwd is tmp
         try:
-            run = subprocess.run(  # noqa: S603 — OrcaSlicer binary from the local config
-                cmd, capture_output=True, text=True, timeout=timeout, cwd=tmp
-            )  # its log lands in tmp
+            with _SLICES:  # the waiting time does not count in the timeout
+                run = subprocess.run(  # noqa: S603 — OrcaSlicer binary from the local config
+                    cmd, capture_output=True, text=True, timeout=timeout, cwd=tmp
+                )  # its log lands in tmp
         except subprocess.TimeoutExpired as err:
             raise SliceError(f"tranchage trop long (> {timeout:.0f}s)") from err
         report: dict[str, Any] = {}
@@ -444,6 +476,17 @@ def slice_model(
                 and "return -100" in run.stdout + run.stderr
             ):
                 raise SupportNeededError("une partie flotterait sans support")
+            log = run.stdout + run.stderr
+            if "return -101" in log or report.get("return_code", run.returncode) in (155, -101):
+                raise PathConflictError(
+                    "OrcaSlicer refuse ce plateau (-101) : deux trajets se gênent. Réduis la pièce ou écarte-la "
+                    "du bord, ou change de type de supports."
+                )
+            if "nozzle temperatures are incompatible" in log:
+                raise SliceError(
+                    "matières incompatibles dans la même impression : leurs températures de buse ne se recouvrent "
+                    "pas (la tête se boucherait). Garde une seule famille, par exemple tout en PLA."
+                )
             detail = (
                 (report.get("error_string") or "") + " " + (run.stdout + run.stderr).strip()[-400:]
             )
@@ -476,6 +519,11 @@ def slice_model(
             data = without_toolchange_reprime(data)
             dest.write_bytes(data)
             res.gcode.append(dest)
+            points = controle.verifier(data)
+            if (
+                not res.controle or controle.bilan(points) == "bad"
+            ):  # several plates: the worst one is shown
+                res.controle = controle.resume(points)
             if i == 0:
                 fw_purge = firmware_purge_m(data, len(names))
         h = _header(res.gcode[0])

@@ -266,6 +266,43 @@ def test_standard_3mf_colours_and_roundtrip(tmp_path):
     assert r["colour_changes"] >= 1
 
 
+def test_3mf_per_object_settings_survive_rewrites(tmp_path, monkeypatch):
+    """A MakerWorld mesh bottle: no top/bottom layers, gyroid infill on that object only. Rebuilt by the app
+    (moved, copied...), it must keep them, or it prints solid; Bambu-only keys and per-object rafts go."""
+    import numpy as np
+
+    from elegoo_lab import colors, slicer, threemf
+
+    known = {"top_shell_layers": "5", "sparse_infill_pattern": "grid", "raft_layers": "0"}
+    monkeypatch.setattr(slicer, "_flat", lambda name: known)
+    v = np.array([[0, 0, 0], [20, 0, 0], [0, 20, 0], [0, 0, 4]], float)
+    f = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    filet = {
+        "top_shell_layers": "0",
+        "sparse_infill_pattern": "gyroid",
+        "skin_infill_density": "30%",  # Bambu Studio only: OrcaSlicer fails on it
+        "raft_layers": "2",
+    }
+    src = tmp_path / "biberon.3mf"
+    threemf.write(
+        threemf.Project(
+            [
+                threemf.Object("moitié", [threemf.Part("moitié", v, f)], filet),
+                threemf.Object("bouchon", [threemf.Part("bouchon", v + [40, 0, 0], f)]),
+            ],
+            [],
+        ),
+        src,
+        filaments=1,
+        colours=["#FFD700"],
+    )
+    want = {"top_shell_layers": "0", "sparse_infill_pattern": "gyroid"}
+    assert [o.settings for o in threemf.read(src).objects] == [want, {}]
+    out = tmp_path / "canvas.3mf"
+    colors.to_canvas(src, out, {1: 1}, copies=2, moves={1: (5.0, 0.0, 0.0)})
+    assert [o.settings for o in threemf.read(out).objects] == [want, {}, want, {}]
+
+
 def test_3mf_reader_unusual_shapes_and_cache(tmp_path):
     import os
     import zipfile
@@ -3465,6 +3502,225 @@ def test_print_queue(web):
     assert client.delete("/lab/api/queue/5").status_code == 404
 
 
+def test_durees_reelles(web):
+    """Real times: a range from past finished prints, never one figure; the estimate kept at start."""
+    from elegoo_lab import durees, gallery
+
+    client, lib = web
+    assert durees.secondes("7h 40m 29s") == 27629
+    assert durees.secondes("1d 2h 3m") == 93780
+    assert durees.secondes("") is None and durees.secondes(None) is None
+    (lib / "a.gcode").write_text("; estimated printing time (normal mode) = 2h 0m 0s\n")
+    (lib / "b.gcode").write_text(";x\n")
+    assert durees.estimation("a.gcode") == 7200
+    assert durees.estimation("b.gcode") is None and durees.estimation("rien.gcode") is None
+
+    # too few prints: the default range, said as such
+    few = [{"issue": "terminee", "duree_s": 7200, "estim_s": 7200, "debut": 1}]
+    assert durees.fourchette(few) == {**durees.DEFAUT, "n": 1, "defaut": True}
+    # stopped, short or absurd prints do not count; the estimate falls back on the G-code's
+    hist = [
+        {"issue": "terminee", "duree_s": int(7200 * r), "estim_s": 7200, "debut": i}
+        for i, r in enumerate([0.8, 0.85, 0.9, 0.95, 1.0, 1.0, 1.02, 1.05, 1.1, 1.2])
+    ] + [
+        {"issue": "arretee", "duree_s": 600, "estim_s": 7200, "debut": 50},
+        {"issue": "terminee", "duree_s": 900, "estim_s": 1000, "debut": 51},
+        {"issue": "terminee", "duree_s": 72000, "estim_s": 7200, "debut": 52},
+        {"issue": "terminee", "duree_s": 7200, "fichier": "a.gcode", "debut": 53},
+    ]
+    f = durees.fourchette(hist)
+    assert f["n"] == 11 and not f["defaut"]
+    assert 0.84 < f["bas"] < 0.86 and f["mediane"] == 1.0 and 1.09 < f["haut"] < 1.11
+
+    # the gallery keeps the estimate as sliced, from the start of the print
+    rec = gallery.Recorder("a.gcode")
+    assert rec.meta["estim_s"] == 7200
+    assert "estim_s" not in gallery.Recorder("b.gcode").meta
+
+    durees.oublier()
+    r = client.get("/lab/api/durees").json()
+    assert {"bas", "mediane", "haut", "n"} <= r.keys()
+    client.post("/lab/api/queue", json={"name": "a.gcode"})
+    client.post("/lab/api/queue", json={"name": "b.gcode"})
+    assert client.get("/lab/api/queue/estimations").json() == [7200, None]
+
+
+def test_durees_silencieux(web):
+    """Silent prints (50 %) are measured apart: the watcher records the time at each speed."""
+    import time as _t
+
+    from elegoo_lab import alerts, durees, gallery
+
+    client, lib = web
+    assert durees.vitesse({}) == 100  # an old print, without the record
+    assert durees.vitesse({"vitesse_s": {"50": 9000, "100": 1000}}) == 50
+    assert durees.vitesse({"vitesse_s": {"50": 5000, "100": 5000}}) is None  # mixed: counts for neither
+
+    def p(r, pct, i):
+        return {"issue": "terminee", "duree_s": int(7200 * r), "estim_s": 7200, "debut": i, "vitesse_s": {str(pct): 7000}}
+
+    normales = [p(r, 100, i) for i, r in enumerate([0.8, 0.85, 0.9, 0.95, 1.0, 1.0, 1.02, 1.05, 1.1, 1.2])]
+    silence = [p(r, 50, 20 + i) for i, r in enumerate([1.6, 1.7, 1.9])]
+    assert durees.fourchette(normales + silence)["haut"] < 1.2  # the slow ones do not spoil the normal range
+    assert durees.fourchette(normales + silence[:2], mode=50) == {**durees.SILENCE_DEFAUT, "n": 2, "defaut": True}
+    f = durees.fourchette(normales + silence, mode=50)
+    assert f["n"] == 3 and not f["defaut"] and f["mediane"] == 1.7 and 1.6 < f["bas"] < f["haut"] < 1.9
+    durees.oublier()
+    r = client.get("/lab/api/durees").json()
+    assert r["silencieux"]["defaut"] and r["silencieux"]["bas"] > r["haut"]
+
+    # the watcher counts the printing seconds at each speed, gaps and heating left out
+    (lib / "s.gcode").write_text(";x\n")
+    w = alerts.Watcher(lambda: None)
+    w.rec = gallery.Recorder("s.gcode")
+    clock = iter([0, 10, 20, 30, 40, 400, 410]).__next__
+    real = _t.monotonic
+    alerts.time.monotonic = clock
+    try:
+        w._mesure_vitesse(27, 100)  # heating: not counted
+        w._mesure_vitesse(13, 100)
+        w._mesure_vitesse(13, 50)
+        w._mesure_vitesse(13, 50)
+        w._mesure_vitesse(13, 50)
+        w._mesure_vitesse(13, 50)  # 360 s without a reading: a gap, not counted
+        w._mesure_vitesse(13, 50)
+    finally:
+        alerts.time.monotonic = real
+    assert w.rec.meta["vitesse_s"] == {"100": 10, "50": 40}  # the 360 s gap left out
+
+
+def test_programme_lancer_a(web):
+    """« Lancer à… »: kept on disk, token required to schedule, and at the time every check must pass."""
+    import asyncio
+    import time as _t
+
+    from elegoo_lab import programme
+
+    client, lib = web
+    g = lib / "piece.gcode"
+    g.write_text(";x\n")
+    at = _t.time() + 3600
+    launch = {"filename": "piece.gcode", "slot_map": [{"t": 0, "tray_id": 1}]}
+    # same gate as a start: no token, no schedule
+    assert client.post("/lab/api/programme", json={"at": at, "launch": launch}).status_code == 403
+    jeton = client.get("/lab/api/context").json()["jeton"]
+    h = {"X-CC2-Jeton": jeton}
+    assert client.post("/lab/api/programme", json={"at": _t.time() + 5, "launch": launch}, headers=h).status_code == 422
+    assert client.post("/lab/api/programme", json={"at": at, "launch": {"filename": "x.stl"}}, headers=h).status_code == 422
+    r = client.post("/lab/api/programme", json={"at": at, "launch": launch}, headers=h)
+    assert r.status_code == 200 and r.json()["prevu"]["filename"] == "piece.gcode"
+    assert client.get("/lab/api/programme").json()["prevu"]["at"] == int(at)
+    assert client.delete("/lab/api/programme").json()["annule"]["filename"] == "piece.gcode"
+    got = client.get("/lab/api/programme").json()
+    assert got["prevu"] is None and got["dernier"]["etat"] == "annule"
+
+    said, sent, started = [], [], []
+
+    async def oui() -> bool:
+        return True
+
+    async def non() -> bool:
+        return False
+
+    def plate(etat):
+        async def f() -> str:
+            return etat
+
+        return f
+
+    async def envoyer(path):
+        sent.append(path.name)
+
+    async def lancer(body):
+        started.append(body)
+
+    def run(prevu, now, repos=oui, plateau="vide"):
+        return asyncio.run(
+            programme.tenter(prevu, au_repos=repos, plateau=plate(plateau), envoyer=envoyer, lancer=lancer,
+                             prevenir=lambda k, d: said.append((k, d)), now=now)
+        )
+
+    p = programme.programmer("piece.gcode", at, launch)
+    assert "30 min" in run(p, at + 31 * 60)  # the service was down: too late, not started
+    p = programme.programmer("piece.gcode", at, launch)
+    assert "pas au repos" in run(p, at, repos=non)
+    p = programme.programmer("piece.gcode", at, launch)
+    assert "plateau" in run(p, at, plateau="occupe")
+    p = programme.programmer("piece.gcode", at, launch)
+    assert "caméra" in run(p, at, plateau="inconnu")  # in doubt, no start
+    p = programme.programmer("piece.gcode", at, launch)
+    g.write_text(";retranché\n;y\n")
+    assert "changé" in run(p, at)
+    assert not sent and not started and all(k == "refus" for k, _ in said)
+    assert programme.lire()["dernier"]["etat"] == "refuse" and programme.lire()["prevu"] is None
+    p = programme.programmer("piece.gcode", at, launch)
+    assert run(p, at + 20) == "lance"
+    assert sent == ["piece.gcode"] and started[0]["slot_map"] == [{"t": 0, "tray_id": 1}]
+    assert started[0]["remember"] is False and said[-1][0] == "lance"
+    assert programme.lire() == {"prevu": None, "dernier": {**p, "etat": "lance", "raison": "lancé à l'heure prévue", "t": programme.lire()["dernier"]["t"]}}
+    assert p["options"] == {"silencieux": False, "lumiere_eteinte": False}
+    assert not programme.lumiere_eteinte("piece.gcode")  # a plain scheduled start: the watcher lights the camera
+
+
+def test_programme_options_de_nuit(web):
+    """Silent mode and light off: kept with the schedule, sent once it really prints, light left off."""
+    import asyncio
+    import time as _t
+
+    from elegoo_lab import programme
+
+    client, lib = web
+    (lib / "nuit.gcode").write_text(";x\n")
+    at = _t.time() + 3600
+    launch = {"filename": "nuit.gcode", "slot_map": [{"t": 0, "tray_id": 1}]}
+    h = {"X-CC2-Jeton": client.get("/lab/api/context").json()["jeton"]}
+    r = client.post("/lab/api/programme", json={"at": at, "launch": launch, "silencieux": True, "lumiere_eteinte": True}, headers=h)
+    assert r.status_code == 200 and r.json()["prevu"]["options"] == {"silencieux": True, "lumiere_eteinte": True}
+    p = client.get("/lab/api/programme").json()["prevu"]
+    assert "options" not in p["launch"]  # nothing extra in the print start itself
+
+    apres, said = [], []
+
+    async def oui() -> bool:
+        return True
+
+    async def vide() -> str:
+        return "vide"
+
+    async def rien(_x) -> None:
+        return None
+
+    assert asyncio.run(programme.tenter(p, au_repos=oui, plateau=vide, envoyer=rien, lancer=rien,
+                                        prevenir=lambda k, d: said.append(d), apres=apres.append, now=at)) == "lance"
+    assert apres == [{"silencieux": True, "lumiere_eteinte": True}] and "mode silencieux et lumière éteinte" in said[-1]
+    assert programme.lumiere_eteinte("nuit.gcode", now=at) and not programme.lumiere_eteinte("autre.gcode", now=at)
+    assert not programme.lumiere_eteinte("nuit.gcode", now=_t.time() + 4 * 86400)  # an old one does not count
+
+    # heating, then levelling, a busy printer, then printing: silent and dark only then
+    etats, calls, dits = iter([27, 27, "err", 13]), [], []
+
+    async def statut() -> int:
+        e = next(etats)
+        if e == "err":
+            raise TimeoutError
+        return e
+
+    async def vitesse(mode):
+        calls.append(("vitesse", mode))
+
+    async def lumiere(on):
+        calls.append(("lumiere", on))
+
+    ok = asyncio.run(programme.reglages_nuit({"silencieux": True, "lumiere_eteinte": True}, statut=statut,
+                                             vitesse=vitesse, lumiere=lumiere, dire=dits.append, pas=0))
+    assert ok and calls == [("lumiere", False), ("vitesse", "silent"), ("lumiere", False)] and "appliqués" in dits[-1]
+    calls.clear()
+    etats = iter([27] * 1000)
+    assert not asyncio.run(programme.reglages_nuit({"silencieux": True}, statut=statut, vitesse=vitesse,
+                                                   lumiere=lumiere, dire=dits.append, delai=0.05, pas=0))
+    assert calls == [] and "non appliqués" in dits[-1]  # never printing: no speed mode sent
+
+
 def test_calibration_tower_bands(tmp_path):
     """Each band above the 2 mm base gets its value once; slicer PA lines are muted; flow is reset at the end."""
     from elegoo_lab import calibration, settings
@@ -3492,6 +3748,38 @@ def test_calibration_tower_bands(tmp_path):
     }
     with pytest.raises(ValueError):
         settings.build({"debit": 1.5})
+
+
+def test_a_made_part_is_reopened_and_changed_as_a_new_version(web):
+    """The sizes of a made-to-measure part are kept; each change is a new file, the photo is stored once."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    client, lib = web
+    api = "/lab/api"
+    a = client.post(f"{api}/parametric/boite", json={"longueur": 100}).json()
+    assert a["version"] == 1
+    r = client.get(f"{api}/models/{a['name']}/recette").json()
+    assert (r["key"], r["values"]["longueur"], r["values"]["hauteur"]) == ("boite", 100, 40)
+    b = client.post(
+        f"{api}/parametric/boite?base={a['name']}", json={**r["values"], "hauteur": 60}
+    ).json()
+    c = client.post(f"{api}/parametric/boite?base={b['name']}", json=r["values"]).json()
+    assert (b["version"], c["version"]) == (2, 3) and len({a["name"], b["name"], c["name"]}) == 3
+    got = client.get(f"{api}/models/{b['name']}/recette").json()
+    assert got["values"]["hauteur"] == 60 and [v["version"] for v in got["versions"]] == [1, 2, 3]
+    assert client.post(f"{api}/parametric/boite", json={}).json()["version"] == 1  # another family
+    img = io.BytesIO()
+    Image.new("L", (40, 30), 128).save(img, "PNG")
+    photo = "data:image/png;base64," + base64.b64encode(img.getvalue()).decode()
+    lit = client.post(f"{api}/parametric/lithophanie", json={"photo": photo}).json()
+    assert photo not in (lib / ".index.json").read_text()
+    assert client.get(f"{api}/models/{lit['name']}/recette").json()["values"]["photo"] == photo
+    trimesh.creation.box((5, 5, 5)).export(lib / "autre.stl")
+    assert client.get(f"{api}/models/autre.stl/recette").json() == {}
+    assert client.get(f"{api}/models/absent.stl/recette").status_code == 404
 
 
 def test_parametric_preview(web):
@@ -6247,7 +6535,8 @@ def test_maquette_design_in_app_assets():
     css = (web / "css" / "app.css").read_text(encoding="utf-8")
     assert ".ring .ring-fg" in css and ".ring-wrap b" in css and ".job-top" in css
     assert ".kpi:hover" in css and ".kpi .v" in css  # KPI premium façon maquette
-    assert "linear-gradient(90deg, var(--acc)" in css  # barres de chauffe premium
+    studio = (web / "css" / "studio.css").read_text(encoding="utf-8")
+    assert "var(--fil)" in studio  # les barres prennent la couleur du filament en cours
     en = _json.loads((web / "i18n" / "en.json").read_text(encoding="utf-8"))
     assert en["exact"].get("Maquette UI") == "UI mockup"
 
@@ -6256,28 +6545,22 @@ def test_maquette_design_in_app_assets():
 
 
 def test_design_maquette_all_tabs_assets():
+    import re
+
     web = Path(config.ROOT) / "src" / "elegoo_lab" / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
     for sec in ('id="lab"', 'id="pv"', 'id="gal"', 'id="start"'):
         assert sec in html, sec  # les 4 onglets de l'app
+    for sheet in ("app", "studio", "shell"):
+        assert f"css/{sheet}.css" in html and (web / "css" / f"{sheet}.css").exists()
     css = (web / "css" / "app.css").read_text(encoding="utf-8")
-    assert (
-        ".card:hover { transform: translateY(-2px)" in css and "border-radius: 16px" in css
-    )  # cartes premium partout
-    assert (
-        ".btn:hover:not(:disabled) { border-color: var(--faint); transform: translateY(-1px); }"
-        in css
-    )
-    assert (
-        ".file:hover { background: var(--raised); transform: translateX(3px); }" in css
-    )  # bibliothèque #lab
-    assert (
-        ".gcard:hover { transform: translateY(-3px)" in css and ".gcard:hover .gthumb img" in css
-    )  # galerie #gal
-    assert "border-radius: 16px; padding: 0; width: min(520px" in css  # dialogs premium
-    tab = (web / "tableau.html").read_text(encoding="utf-8")
-    assert ".card:hover { transform: translateY(-3px)" in tab  # page tableau.html
-    assert ".btn:hover:not(:disabled) { transform: translateY(-1px); }" in tab
+    assert "border-radius: 16px; padding: 0; width: min(520px" in css  # dialogues
+    for theme in ("noir", "ardoise", "sauge", "sable"):
+        assert f'data-theme="{theme}"' in css + html, theme
+    ids = re.findall(r'\sid="([^"]+)"', html)
+    assert sorted({i for i in ids if ids.count(i) > 1}) == []  # un id en double casse un bouton
+    assert (web / "fonts" / "UbuntuSans.ttf").exists() and (web / "fonts" / "LICENCE.txt").exists()
+
 
 
 # --- large format: cut with forbidden zones, plan, assistant tools -----------------------------------
@@ -7525,3 +7808,22 @@ def test_lancer_sur_depend_de_start():
     )
     for nom in ("queue", "save_queue", "find"):  # aussi utilisés par lancer-sur
         assert callable(getattr(atelier_cli, nom))
+
+
+def test_cut_preview_says_where_each_piece_is():
+    """« Fabriquer » puts the cut pieces back together: the faces of each and its push must be exact."""
+    import tempfile
+
+    from elegoo_lab import printprep
+
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "colonne.stl"
+        trimesh.creation.cylinder(radius=30, height=420).export(src)
+        plan, view = printprep.cut_preview(src)
+    boxes = []
+    for p in plan["pieces"]:
+        v = view.triangles[p["first"] : p["first"] + p["count"]].reshape(-1, 3)
+        v = v[:, [0, 2, 1]] * [1, -1, 1] - p["shift"]
+        assert (v.max(axis=0) - v.min(axis=0)).round(1).tolist() == p["size_mm"]
+        boxes.append((v[:, 2].min(), v[:, 2].max()))
+    assert abs(boxes[0][1] - boxes[1][0]) < 0.5  # they meet at the cut

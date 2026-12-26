@@ -47,6 +47,19 @@ from . import atelier_cli  # noqa: E402
 atelier_cli.register(app)  # file, lancer, suivant
 
 
+def _port_pris(bind: str, port: int) -> bool:
+    import errno
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as uvicorn does: a fresh restart is fine
+        try:
+            s.bind((bind, port))
+        except OSError as e:
+            return e.errno == errno.EADDRINUSE
+    return False
+
+
 @app.command("dash")
 def dash(
     ctx: typer.Context,
@@ -85,6 +98,13 @@ def dash(
     if lan and bind == "127.0.0.1":
         bind = "0.0.0.0"  # with HTTPS, plain HTTP from the network only gives the certificate (then redirects)
     phone_port = port_https if https else port
+    for p in {port, *([phone_port] if https else [])}:
+        if _port_pris(bind, p):
+            typer.echo(
+                f"Le port {p} est déjà pris : un autre atelier tourne sans doute sur ce PC. Ferme-le, ou choisis --port.",
+                err=True,
+            )
+            raise typer.Exit(75)
     # stops here if the printer is not set up
     web = create_app(enable_control=control, lan=lan, port=phone_port, https=https, http_port=port)
     typer.echo(
@@ -279,7 +299,10 @@ def service_install(
     UNIT_DIR.mkdir(parents=True, exist_ok=True)
     common = (
         f"WorkingDirectory={config.ROOT}\nEnvironment=PYTHONUNBUFFERED=1\n"
-        "Restart=always\nRestartSec=5\n"
+        # a failure that lasts (port taken, bad settings) is tried again more and more slowly, up to every 5 min;
+        # WatchdogSec: restarted when frozen (sante.py says « alive » every 20 s)
+        "Restart=always\nRestartSec=5\nRestartSteps=6\nRestartMaxDelaySec=300\n"
+        "NotifyAccess=main\nWatchdogSec=180\n"
     )
     flags = "--control" if control else ""
     dep = "After=network-online.target\nWants=network-online.target\n"

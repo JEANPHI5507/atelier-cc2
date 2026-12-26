@@ -138,10 +138,12 @@ def page(browser, site):
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
     pg.on(
         "console",
-        lambda m: m.type == "error"
-        and "WebGL" not in m.text
-        and "404" not in m.text
-        and pg.errors.append(m.text),
+        lambda m: (
+            m.type == "error"
+            and "WebGL" not in m.text
+            and "404" not in m.text
+            and pg.errors.append(m.text)
+        ),
     )
     pg.goto(site["base"] + "/lab/")
     pg.wait_for_selector("#files .file")
@@ -314,18 +316,18 @@ def test_no_sideways_scroll_on_tablet_widths(browser, site, width):
     for tab in ("lab", "ui", "gal", "start"):
         pg.click(f"#t-{tab}")
         pg.wait_for_timeout(400)
-        assert (
-            pg.evaluate("document.documentElement.scrollWidth") <= width
-        ), f"{tab} déborde à {width} px"
+        assert pg.evaluate("document.documentElement.scrollWidth") <= width, (
+            f"{tab} déborde à {width} px"
+        )
     ctx.close()
 
 
 def test_interface_files_are_revalidated(site):
     for path in ("/lab/", "/lab/js/app.js", "/lab/css/app.css", "/lab/tableau.html"):
         r = urllib.request.urlopen(site["base"] + path)
-        assert (
-            r.headers["Cache-Control"] == "no-cache"
-        ), path  # an update reaches the tablet at once
+        assert r.headers["Cache-Control"] == "no-cache", (
+            path
+        )  # an update reaches the tablet at once
 
 
 def test_a_turned_part_stays_on_the_plate(page, site):
@@ -432,9 +434,9 @@ def test_slicing_view_on_a_tablet(browser, site, size):
                  sameRow: Math.abs(r('#lv').top - r('.lsteps').top) < 8, right: r('#layerbar').right, stageRight: r('#stage').right }; }"""
     )
     assert bar["range"] > 0.7 * (bar["stage"] - 60), bar  # the slider has its own full row
-    assert (
-        not bar["sameRow"] or bar["lv"] <= bar["steps"]
-    ), bar  # the text never runs under the buttons
+    assert not bar["sameRow"] or bar["lv"] <= bar["steps"], (
+        bar
+    )  # the text never runs under the buttons
     assert bar["right"] <= bar["stageRight"] + 1, bar  # the bar stays inside the 3D view
     assert pg.evaluate("document.documentElement.scrollWidth") <= size[0]
     pg.fill("#layer", "10")
@@ -842,13 +844,11 @@ def test_maquette_page_in_app(page, site):
 def test_printer_dashboard_maquette_style(page, site):
     page.click("#t-ui")
     page.wait_for_selector("#pv-trays .tray", timeout=15000)  # données sim chargées
-    page.wait_for_selector("#pv-ring")
-    assert page.inner_text("#pv-ring-t").strip().endswith("%")  # anneau live « NN% »
+    assert page.inner_text("#pv-pct").strip().endswith("%")  # l'avancement en clair, plus d'anneau
+    assert page.locator("#pv-cam").bounding_box()["width"] > 400  # la caméra mène l'onglet
     assert len(page.query_selector_all("#pv-job .kpis .kpi")) == 4  # 4 KPI premium
     href = page.eval_on_selector("#pv-job .card-h a[href]", "a => a.getAttribute('href')")
     assert href == "maquette/"  # lien vers la maquette servie par l'app
-    off = page.eval_on_selector("#pv-ring", "c => parseFloat(c.style.strokeDashoffset || '100')")
-    assert 0 <= off <= 100
     assert page.errors == []
 
 
@@ -964,7 +964,9 @@ def test_phone_reaches_the_assistant_with_no_model(browser, site):
 
 
 def test_each_colour_on_its_own_plate(page, site):
-    two = trimesh.creation.box((20, 20, 20))  # its own two-colour cube: the brush test repaints deux.glb
+    two = trimesh.creation.box(
+        (20, 20, 20)
+    )  # its own two-colour cube: the brush test repaints deux.glb
     two.unmerge_vertices()
     two.visual = trimesh.visual.ColorVisuals(
         two, face_colors=[[200, 0, 0, 255]] * 6 + [[0, 120, 0, 255]] * 6
@@ -972,7 +974,9 @@ def test_each_colour_on_its_own_plate(page, site):
     two.export(Path(site["lib"]) / "deux plateaux.glb")
     page.reload()
     page.click("#files .file[data-n='deux plateaux.glb']")
-    page.wait_for_selector("#bycol-box:not([hidden])", timeout=30000)  # two colours: the choice shows
+    page.wait_for_selector(
+        "#bycol-box:not([hidden])", timeout=30000
+    )  # two colours: the choice shows
     page.check("#by-colour")
     assert page.is_visible("#bycol-note")
     page.click("#go")
@@ -1043,7 +1047,9 @@ def test_one_piece_at_a_time_says_its_limits_before_slicing(page, site):
     page.evaluate("document.getElementById('adv').open = true")
     page.select_option("#adv-ordre", "suite")
     note = page.inner_text("#ordre-note")
-    assert "36 mm de haut" in note and "65 mm" in note and "trop haut" not in note  # a 20 mm cube fits
+    assert (
+        "36 mm de haut" in note and "65 mm" in note and "trop haut" not in note
+    )  # a 20 mm cube fits
     page.fill("#height", "60")
     page.dispatch_event("#height", "input")
     page.wait_for_selector("#ordre-note :text('trop haut pour ce mode')")
@@ -1055,7 +1061,9 @@ def test_one_piece_at_a_time_says_its_limits_before_slicing(page, site):
 
 
 def test_preparing_names_the_spool_colour_to_load(page, site):
-    m = trimesh.creation.box((20, 20, 20))  # red and blue: the simulator has a red spool, no blue one
+    m = trimesh.creation.box(
+        (20, 20, 20)
+    )  # red and blue: the simulator has a red spool, no blue one
     m.unmerge_vertices()
     m.visual = trimesh.visual.ColorVisuals(
         m, face_colors=[[210, 38, 48, 255]] * 6 + [[30, 63, 208, 255]] * 6
@@ -1066,3 +1074,282 @@ def test_preparing_names_the_spool_colour_to_load(page, site):
     page.wait_for_selector("#c-match .warnline:has-text('charge du bleu')", timeout=30000)
     assert "rouge" not in page.inner_text("#c-match .warnline")  # the red spool is there
     assert page.errors == []
+
+
+def test_gallery_short_dialog_builds_a_vertical_video(page, site, tmp_path):
+    """Gallery -> Short: the texts come prefilled, "Monter" plays the vertical video and gives the YouTube text."""
+    import json
+    import shutil
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg absent")
+    d = site["lib"] / ".galerie" / "20261219-100000_vase_ui"
+    d.mkdir(parents=True, exist_ok=True)
+    ff = shutil.which("ffmpeg")
+    subprocess.run(
+        [
+            ff,
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=640x360:d=1",
+            "-frames:v",
+            "1",
+            str(d / "photo.jpg"),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            ff,
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=640x360:r=24:d=1",
+            "-pix_fmt",
+            "yuv420p",
+            str(d / "timelapse.mp4"),
+        ],
+        check=True,
+    )
+    (d / "meta.json").write_text(
+        json.dumps(
+            {
+                "id": d.name,
+                "fichier": "vase_0.20mm_PLA.gcode",
+                "debut": 1,
+                "fin": 3601,
+                "duree_s": 3600,
+                "issue": "terminee",
+                "photo": "photo.jpg",
+                "video": "timelapse.mp4",
+                "g": 12.5,
+                "eur": 0.2,
+            }
+        )
+    )
+    page.route(  # Mistral's voices come through vibe: not from a test
+        "**/lab/api/short/voix",
+        lambda route: route.fulfill(
+            json=[
+                {
+                    "slug": "fr_marie_happy",
+                    "nom": "Marie - Happy",
+                    "genre": "female",
+                    "tons": ["warm"],
+                }
+            ]
+        ),
+    )
+    page.click("#t-gal")
+    page.locator(".gcard", has_text="vase · 0,20 mm").locator("[data-gshort]").click()
+    page.wait_for_selector("#short[open]")
+    assert page.input_value("#sh-titre") == "Vase"
+    page.wait_for_function("document.querySelector('#sh-voice').value === 'fr_marie_happy'")
+    assert page.input_value("#sh-voix") == ""  # no voice-over until one is written
+    page.fill("#sh-titre", "Mon vase")
+    page.click("#sh-go")
+    page.wait_for_selector("#sh-v:not([hidden])", timeout=60000)
+    assert "Mon vase" in page.input_value("#sh-yt-t")
+    assert "#Shorts" in page.input_value("#sh-yt-d")
+    page.screenshot(path=str(tmp_path / "short.png"))
+    assert (d / "short.mp4").stat().st_size > 10000
+    assert not page.errors
+
+
+def test_header_strip_shows_the_loaded_spools(page, site):
+    page.wait_for_function("document.querySelectorAll('#live-sp i[title]').length === 4")
+    colours = page.evaluate(
+        "[...document.getElementById('ribbon').children].map(c => c.style.background)"
+    )
+    assert len(colours) == 4 and any(c.startswith("rgb") for c in colours)
+    page.click("#live")
+    page.wait_for_selector("#pv:not([hidden])")
+    assert page.errors == []
+
+
+def test_ai_slicing_fills_the_form_and_slices(page, site):
+    """« Tranchage IA »: the steps are shown, the kept plan lands in the form, then the part is sliced with it."""
+    plan = {
+        "usage": "solide",
+        "qualite": "0.20mm Standard",
+        "remplissage": 22,
+        "supports": "aucun",
+        "reglages": {},
+    }
+    job = {
+        "state": "done",
+        "etapes": [{"texte": "Essais", "etat": "ok"}],
+        "choix": "ia",
+        "pourquoi": "Le meilleur.",
+        "propositions": [
+            {
+                "cle": "ia",
+                "titre": "Proposition de l'IA",
+                "plan": plan,
+                "secondes": 1800,
+                "g": 9,
+                "eur": 0.2,
+            }
+        ],
+    }
+    sent = []
+    points = [{"cle": "plateau", "titre": "Plateau chauffé", "etat": "bad", "detail": "froid"}]
+
+    result = {
+        "gcode": ["x.gcode"],
+        "time": "30m",
+        "filament_m": 3,
+        "total_m": 3,
+        "layers": 10,
+        "colour_changes": 0,
+        "warnings": [],
+        "slots": [{"slot": 1, "colour": "#ffffff", "filament": "PLA", "metres": 3}],
+        "controle": {"etat": "bad", "ok": 0, "total": 1, "points": points},
+    }
+
+    def sliced(route):
+        sent.append(route.request.post_data_json)
+        route.fulfill(json=result)
+
+    page.route("**/tranche-ia", lambda r: r.fulfill(json={"id": "abc", "state": "running"}))
+    page.route("**/tranche-ia/abc", lambda r: r.fulfill(json=job))
+    page.route("**/models/cube.stl/prepare-print", sliced)
+    page.click("#files .file[data-n='cube.stl']")
+    page.wait_for_selector("#go-ia:not([disabled])")
+    page.click("#go-ia")
+    page.wait_for_selector("#result .ctrl.bad", timeout=30000)
+    assert "Le meilleur." in page.inner_text("#ia-note")
+    assert page.input_value("#infill") == "22" and "0.20mm Standard" in str(sent[0])
+    assert "ne lance pas" in page.inner_text("#result .ctrl")
+
+
+def test_ai_slicing_tells_when_the_server_is_older_than_the_page(page, site):
+    page.route("**/tranche-ia", lambda r: r.fulfill(status=405, json={"detail": "Method Not Allowed"}))
+    page.click("#files .file[data-n='cube.stl']")
+    page.wait_for_selector("#go-ia:not([disabled])")
+    page.click("#go-ia")
+    page.wait_for_function("document.body.innerText.includes('redémarre-le')")
+
+
+def test_fabriquer_walks_through_the_steps(page, site):
+    """« Fabriquer »: spools, printing, taking off; a ticked step is remembered and leads to the next one."""
+    page.click("#files .file[data-n='cube.stl']")
+    page.click("#fab-open")
+    page.wait_for_selector("#fab-list .fab-row", timeout=30000)
+    assert page.locator("#fab-list .fab-row").count() == 3  # one piece: nothing to assemble
+    assert page.inner_text("#fab-n") == "Étape 1 sur 3"
+    page.check("#fab-list [data-ok='prep']", force=True)
+    page.wait_for_function("document.getElementById('fab-n').textContent === 'Étape 2 sur 3'")
+    page.click("#fab-next")
+    assert page.inner_text("#fab-t") == "Décoller la pièce" and page.is_disabled("#fab-next")
+    page.click("#fab [data-fabtab='pieces']")
+    with page.expect_download() as dl:
+        page.click("#fab-list [data-stl='0']")
+    assert trimesh.load(dl.value.path(), file_type="stl").extents.round(1).tolist() == [20, 20, 20]
+    page.click("#fab [data-close]")
+    page.click("#fab-open")
+    page.wait_for_selector("#fab-list [data-ok='prep']:checked", state="attached", timeout=30000)
+    assert page.inner_text("#fab-n") == "Étape 2 sur 3"
+    assert page.errors == []
+
+
+SLIDE = "([i, x]) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }"
+
+
+def test_editor_keeps_a_size_and_drops_an_unsaved_one(page, site):
+    page.click("#files .file[data-n='cube.stl']")
+    page.click("#edit-open")
+    page.wait_for_selector("#ed-all", timeout=30000)
+    page.wait_for_function("document.getElementById('fab-dim').textContent.includes('hauteur 20 ')")
+    page.evaluate(SLIDE, ["ed-all", 150])
+    page.evaluate(SLIDE, ["ed-x", 200])
+    assert page.inner_text("#fab-dim") == "largeur 40 × profondeur 30 × hauteur 30 mm"
+    page.click("#ed-back")
+    page.wait_for_function("document.getElementById('fab-dim').textContent.includes('hauteur 20 ')")
+    page.evaluate(SLIDE, ["ed-all", 150])
+    page.evaluate(SLIDE, ["ed-x", 200])
+    page.click("#ed-apply")
+    page.wait_for_function("document.getElementById('ed-apply')?.disabled")
+    page.wait_for_function(
+        "document.getElementById('fab-dim').textContent === 'largeur 40 × profondeur 30 × hauteur 30 mm'"
+    )
+    assert float(page.input_value("#height")) == 30
+    page.click("#fab [data-close]")
+    with page.expect_request("**/prepare-print") as req:  # the window changes the size, nothing else
+        page.click("#go")
+    body = req.value.post_data_json
+    assert body["height_mm"] == 30 and body["rotate"][3:6] == pytest.approx([4 / 3, 1, 1], abs=1e-3)
+    assert body["mode"] in ("qualite", "equilibre", "economie", "sans_purge")
+    assert page.errors == []
+
+
+def test_editor_reopens_a_made_part_and_saves_a_new_version(page, site):
+    page.evaluate(
+        "fetch('/lab/api/parametric/boite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })"
+    )
+    page.reload()
+    page.click("#t-lab")
+    page.click("#files .file[data-n='boite.3mf']")
+    page.click("#edit-open")
+    page.wait_for_selector("#ed-longueur", timeout=30000)
+    assert page.is_disabled("#ed-save") and page.input_value("#ed-longueur") == "80"
+    page.evaluate(SLIDE, ["ed-longueur", 120])
+    page.wait_for_function("document.getElementById('fab-dim').textContent.includes('largeur 120 ')")
+    page.click("[data-fabmode='fab']")  # not saved: the steps are those of the real model
+    page.wait_for_selector("#fab-list .fab-row", timeout=30000)
+    page.click("[data-fabmode='edit']")
+    page.wait_for_function("document.getElementById('fab-dim').textContent.includes('largeur 80 ')")
+    page.wait_for_selector("#ed-longueur")
+    page.evaluate(SLIDE, ["ed-longueur", 120])
+    page.click("#ed-save:not([disabled])")
+    page.wait_for_selector("#ed-ver", timeout=30000)
+    assert page.inner_text("#ed-ver option:checked") == "Version 2"
+    assert page.input_value("#ed-longueur") == "120"
+    page.select_option("#ed-ver", "boite.3mf")
+    page.wait_for_function("document.getElementById('ed-longueur')?.value === '80'")
+    assert page.errors == []
+
+
+def test_try_on_lights_colours_and_photo(page, site, tmp_path):
+    from PIL import Image
+
+    Image.new("RGB", (80, 60), (10, 200, 10)).save(tmp_path / "salon.png")
+    page.click("#files .file[data-n='cube.stl']")
+    page.click("#try-open")
+    page.wait_for_selector("#tr-lamp", timeout=30000)
+    page.wait_for_function("document.getElementById('fab-dim').textContent.includes('mm')")
+    page.click("#tr-lamp [data-v='dedans']")
+    assert page.input_value("#tr-day") == "15" and page.is_visible("#tr-power")
+    page.click("#tr-thing [data-v='canette']")
+    posts = []
+    page.on("request", lambda r: r.method != "GET" and posts.append(r.url))
+    page.set_input_files("#tr-photo", str(tmp_path / "salon.png"))
+    page.wait_for_selector("#tr-nophoto:not([hidden])")
+    with page.expect_download() as dl:
+        page.click("#tr-snap")
+    r, g, b = Image.open(dl.value.path()).convert("RGB").getpixel((3, 3))
+    assert g > 150 > max(r, b)  # the photo is behind the object
+    assert posts == []  # and never left the page
+    page.click("[data-fabmode='fab']")
+    page.wait_for_selector("#fab-list .fab-row")
+    assert page.errors == []
+
+
+def test_a_failing_server_is_never_shown_as_ready(page, site):
+    page.wait_for_function("document.getElementById('printer-txt').textContent !== 'Injoignable'")
+    page.route("**/status", lambda r: r.fulfill(status=503, json={"detail": "imprimante absente"}))
+    page.wait_for_function(
+        "document.getElementById('printer-txt').textContent === 'Injoignable'", timeout=15000
+    )
+    page.unroute("**/status")
+    page.wait_for_function(
+        "document.getElementById('printer-txt').textContent !== 'Injoignable'", timeout=15000
+    )  # and it recovers by itself
+    assert [e for e in page.errors if "503" not in e] == []

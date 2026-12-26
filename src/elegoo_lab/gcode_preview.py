@@ -9,9 +9,12 @@ from __future__ import annotations
 import base64
 import math
 import re
+import threading
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+from . import sante
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -99,21 +102,25 @@ def extract(path: Path) -> dict[str, Any]:
 
 
 _cache: dict[tuple[str, int, int, int], dict[str, Any]] = {}
+_lock = threading.Lock()
+sante.a_vider(_cache.clear)
 
 
 def cached(path: Path, most: int = 0) -> dict[str, Any]:
     """``extract`` kept for the file's current version (a big figure takes seconds to read); ``most`` > 0: ``lite``."""
     st = path.stat()
     key = (str(path), st.st_mtime_ns, st.st_size, most)
-    if key not in _cache:
-        full = (str(path), st.st_mtime_ns, st.st_size, 0)
-        d = _cache.get(full) or extract(path)
-        _cache[full] = d
-        if most:
-            _cache[key] = lite(d, most)
-        while len(_cache) > 4:  # a few big prints at most: each is tens of MB
-            _cache.pop(next(iter(_cache)))
-    return _cache[key]
+    with _lock:  # one big file read at a time, and never the same one twice at once
+        d = _cache.get(key)
+        if d is None:
+            full = (str(path), st.st_mtime_ns, st.st_size, 0)
+            d = _cache.get(full) or extract(path)
+            _cache[full] = d
+            if most:
+                d = _cache[key] = lite(d, most)
+            while len(_cache) > 4:  # a few big prints at most: each is tens of MB
+                _cache.pop(next(iter(_cache)))
+        return d
 
 
 def lite(d: dict[str, Any], most: int) -> dict[str, Any]:

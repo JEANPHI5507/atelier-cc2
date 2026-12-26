@@ -6,6 +6,7 @@ Shared by the web workshop and the ``cc2 slice`` command so both behave the same
 from __future__ import annotations
 
 import re
+import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -126,7 +127,7 @@ USAGES: dict[str, dict[str, Any]] = {
         "overrides": {
             "sparse_infill_pattern": "lightning",
             "sparse_infill_density": "10%",
-            "wall_loops": "2",
+            "wall_loops": "3",  # as Elegoo's own 0.12 mm profile: two thin layers of wall let the infill show
         },
     },
     "rapide": {
@@ -212,6 +213,56 @@ def support_overrides(
     return True, {**ov, **({"support_on_build_plate_only": "1"} if plate_only else {})}
 
 
+def _objects(model: Path) -> int:
+    """Separate objects on the plate of a 3MF (1 for the other formats)."""
+    if model.suffix.lower() != ".3mf":
+        return 1
+    try:
+        with zipfile.ZipFile(model) as z:
+            return max(1, z.read("3D/3dmodel.model").count(b"<item "))
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return 1
+
+
+def _slice_sure(
+    target: Path, out_dir: Path, warnings: list[str], *, name: str = "", **kw: Any
+) -> slicer.Result:
+    """``slicer.slice_model`` with the two ways out known for OrcaSlicer's « gcode path conflicts »: no wiping
+    tower (no room beside a wide part; the CC2 purges in its chute anyway), then the plain tree supports.
+    """
+    ov = dict(kw.pop("overrides", None) or {})
+    if _objects(target) > 1:  # the CC2 can drop the piece that fails and finish the others
+        ov.setdefault("exclude_object", "1")
+    prefix = f"{name} : " if name else ""
+    try:
+        return slicer.slice_model(target, out_dir, overrides=ov, **kw)
+    except slicer.PathConflictError:
+        tower = len(kw.get("filament") or []) > 1 and ov.get("enable_prime_tower") != "0"
+        style = ov.get("support_style")
+        if not tower and not style:
+            raise
+        if tower:
+            try:
+                res = slicer.slice_model(
+                    target, out_dir, overrides={**ov, "enable_prime_tower": "0"}, **kw
+                )
+                warnings.append(
+                    f"{prefix}pas de place pour la tour d'essuyage à côté de la pièce : tranché sans elle. La CC2 "
+                    "purge dans sa goulotte ; au pire une trace de l'ancienne couleur après un changement."
+                )
+                return res
+            except slicer.PathConflictError:
+                if not style:
+                    raise
+        ov = {k: v for k, v in ov.items() if k != "support_style"}
+        ov["enable_prime_tower"] = "0"
+        res = slicer.slice_model(target, out_dir, overrides=ov, **kw)
+        warnings.append(
+            f"{prefix}ce style de supports faisait échouer OrcaSlicer : supports en arbre ordinaires à la place."
+        )
+        return res
+
+
 def prepare_and_slice(
     src: Path,
     *,
@@ -289,6 +340,9 @@ def prepare_and_slice(
     slots = {c["index"]: (mapping or {}).get(c["index"], c["slot"]) for c in info["colours"]}
     n = max(slots.values())
     fil = ((filaments or []) + ["PLA"] * n)[:n]
+    warnings += settings.check_materials(
+        [fil[s - 1] for s in sorted(set(slots.values()))], plate, advanced
+    )
     # colours bled at the last print of this model: every change purges the worst case, even in a lighter mode
     flush = MODES[mode]["smart_flush"] and n > 1 and not MODES[mode].get("no_purge")
     if flush and bled_purge(src):
@@ -303,9 +357,13 @@ def prepare_and_slice(
     final: np.ndarray = size * (height_mm / size[2]) if height_mm else size
     if by_colour:
         if copies > 1:
-            raise ValueError("un seul exemplaire à la fois quand chaque couleur est imprimée à part")
+            raise ValueError(
+                "un seul exemplaire à la fois quand chaque couleur est imprimée à part"
+            )
         if n < 2:
-            raise ValueError("une seule couleur sur ce modèle : rien à imprimer couleur par couleur")
+            raise ValueError(
+                "une seule couleur sur ce modèle : rien à imprimer couleur par couleur"
+            )
         return _colour_split_and_slice(
             src,
             slots,
@@ -485,16 +543,13 @@ def prepare_and_slice(
             "overrides": {
                 **mode_ov,
                 **sup_ov,
-                # several parts: the CC2 can drop one that fails and finish the others
-                # (its firmware reads EXCLUDE_OBJECT_DEFINE like Klipper); one part: profile as is
-                **({"exclude_object": "1"} if copies > 1 else {}),
                 **adv_proc,
             },
             "filament_overrides": {**(MODES[mode].get("filament", {}) if n > 1 else {}), **adv_fil},
             "cli_args": cli,
         }
         try:
-            return slicer.slice_model(target, out_dir, supports=sup_on, **kw)
+            return _slice_sure(target, out_dir, warnings, supports=sup_on, **kw)
         except (
             slicer.SupportNeededError
         ):  # OrcaSlicer found parts that would hang in the air: tree supports, said in the result
@@ -508,7 +563,7 @@ def prepare_and_slice(
                     "Hauteur de couche variable retirée : elle ne marche pas avec les supports en arbre."
                 )
             sup_on = True
-            return slicer.slice_model(target, out_dir, supports=True, **kw)
+            return _slice_sure(target, out_dir, warnings, supports=True, **kw)
 
     res = _slice()
     tower_on = (
@@ -666,9 +721,11 @@ def _split_and_slice(
         if layer_level and not sup_on:
             couches.apply(target, _layer_mm(quality), layer_level)
         try:
-            r = slicer.slice_model(
+            r = _slice_sure(
                 target,
                 out_dir,
+                warnings,
+                name=p.name,
                 quality=quality,
                 filament=fil,
                 infill=infill,
@@ -715,9 +772,11 @@ def _split_and_slice(
             ]
         plate_file = out_dir / f"{src.stem}_petites_pieces.3mf"
         colors.write_plate(items, slot_hex, plate_file, smart_flush=smart_flush)
-        r = slicer.slice_model(
+        r = _slice_sure(
             plate_file,
             out_dir,
+            warnings,
+            name="Petites pièces",
             quality=quality,
             filament=fil,
             infill=100 if not small else infill,
@@ -845,9 +904,11 @@ def _colour_split_and_slice(
         for target, names in _colour_plates(items, hex_, out_dir / f"{src.stem}_couleur{slot}"):
 
             def _slice(on: bool, ov: dict[str, str], target: Path = target) -> slicer.Result:
-                return slicer.slice_model(
+                return _slice_sure(
                     target,
                     out_dir,
+                    warnings,
+                    name=f"Bobine {slot}",  # noqa: B023 - called right away, in this iteration
                     quality=quality,
                     filament=[fil[slot - 1]],  # noqa: B023 - called right away, in this iteration
                     infill=infill,
@@ -951,9 +1012,15 @@ def cut_preview(
         )
     ]
     centre = v.mean(axis=0)
-    vs, fs, cs, off = [], [], [], 0
+    vs: list[np.ndarray] = []
+    fs: list[np.ndarray] = []
+    cs: list[np.ndarray] = []
+    off = first = 0
+    where: list[dict[str, Any]] = []  # the faces of each piece in the view and how far it was pushed
     for i, p in enumerate(res.pieces):
         shift = (p.vertices.mean(axis=0) - centre) * explode  # explode outwards
+        where.append({"first": first, "count": len(p.faces), "shift": shift.tolist()})
+        first += len(p.faces)
         vs.append(p.vertices + shift)
         fs.append(p.faces + off)
         off += len(p.vertices)
@@ -1012,8 +1079,8 @@ def cut_preview(
     summary = {
         "planes": [plane_json(c) for c in res.cuts],
         "pieces": [
-            {"name": p.name, "size_mm": np.ptp(p.vertices, axis=0).round(1).tolist()}
-            for p in res.pieces
+            {"name": p.name, "size_mm": np.ptp(p.vertices, axis=0).round(1).tolist(), **w}
+            for p, w in zip(res.pieces, where, strict=True)
         ],
         "pins": res.pin_count,
         "alerts": res.alerts,
@@ -1174,7 +1241,9 @@ def add_pauses(gcode: Path, heights_mm: list[float]) -> list[dict[str, Any]]:
 
 
 SUPPORTS_HEAVY = 0.5  # supports weighing half the part or more: the pose is very likely wrong
-_TYPE_E = re.compile(rb"^G[123] [^\n]*? E(\d*\.?\d+)", re.M)  # extruded length of a move (relative E)
+_TYPE_E = re.compile(
+    rb"^G[123] [^\n]*? E(\d*\.?\d+)", re.M
+)  # extruded length of a move (relative E)
 _NOT_PART = (b"Support", b"Prime tower", b"Wipe tower", b"Skirt", b"Brim", b"Custom")
 
 

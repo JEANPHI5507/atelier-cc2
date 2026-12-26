@@ -214,7 +214,7 @@ def save_retouch(
         out.setdefault(h, []).append(i)
     if out:
         f.parent.mkdir(exist_ok=True)
-        f.write_text(json.dumps({h: sorted(v) for h, v in out.items()}))
+        config.write_atomic(f, json.dumps({h: sorted(v) for h, v in out.items()}))
     else:
         f.unlink(missing_ok=True)
     os.utime(path)
@@ -981,6 +981,7 @@ def to_canvas(
                             )
                             for p in o.parts
                         ],
+                        dict(o.settings),
                     )
                 )
         pr = threemf.Project(objects, pr.colours)
@@ -1085,7 +1086,10 @@ def _piece_par_piece(pr: threemf.Project, offset: np.ndarray) -> str | None:
     return "suite"
 
 
-TOWER_W, TOWER_D = 20.0, 12.0  # printprep.TOWER's 20 mm width; about 11 mm deep on a small model
+# Room kept for the tower, not its asked size: with the profile's "rib" walls OrcaSlicer builds a square bigger than
+# printprep.TOWER's 20 mm (26.2 x 26.2 mm seen on 2026-12-19). Sized at 20 x 12 it reached the part's brim and Orca
+# refused the plate ("Prime Tower is too close to others", -101, code 155).
+TOWER_W, TOWER_D = 30.0, 30.0
 TOWER_GAP = 20.0  # tower body to part: the part's brim (6 mm) + the tower's (8 mm) + a margin
 
 

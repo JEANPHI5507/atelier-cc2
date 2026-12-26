@@ -44,6 +44,7 @@ from . import (
     mesh,
     parametric,
     printprep,
+    sante,
     settings,
     slicer,
     spools,
@@ -141,7 +142,9 @@ def _split_plates(dest: Path) -> dict[str, list[str]]:
 
 
 def _model_path(name: str) -> Path:
-    p = config.MODELS_DIR / launch.library_name(name)  # a printer's ASCII name finds its library file
+    p = config.MODELS_DIR / launch.library_name(
+        name
+    )  # a printer's ASCII name finds its library file
     if not p.is_file():
         raise HTTPException(404, f"modèle introuvable: {name}")
     return p
@@ -294,6 +297,93 @@ class LaunchIn(BaseModel):
     remember: bool = False
 
 
+async def canvas_of(app: FastAPI) -> dict[str, Any] | None:
+    """The CANVAS payload now, or None when the printer does not answer."""
+    try:
+        return cast(
+            "dict[str, Any]",
+            (await asyncio.wait_for(app.state.manager.printer.canvas_status(), 15)).raw,
+        )
+    except (OSError, RuntimeError, TimeoutError, httpx.HTTPError):
+        return None
+
+
+async def plate_photo(app: FastAPI) -> bytes:
+    """A camera photo with the chamber light on (switched on for it, then back as it was)."""
+    from . import bedcheck, vision
+
+    mgr = app.state.manager
+    jpeg = await vision.grab(mgr)
+    if not bedcheck.dark(jpeg) or not getattr(mgr, "enable_control", False):
+        return jpeg
+    await asyncio.wait_for(mgr.printer.set_light(True), 10)
+    try:
+        await asyncio.sleep(2.5)  # the camera adjusts to the light
+        return await vision.grab(mgr)
+    finally:
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(mgr.printer.set_light(False), 10)
+
+
+async def demarrer(app: FastAPI, body: LaunchIn) -> dict[str, Any]:
+    """Start a file already on the printer (the start dialog, and a scheduled start: programme.py)."""
+    if not getattr(app.state.manager, "enable_control", False):
+        raise HTTPException(403, "lecture seule : relance avec --control")
+    from . import alerts
+
+    w = getattr(app.state, "watcher", None)
+    if w is not None and w.prev is not None and w.prev not in alerts.IDLE:
+        raise HTTPException(
+            409, "l'imprimante imprime déjà : ajoute ce fichier à la file d'attente"
+        )
+    opts = {k: v for k, v in body.model_dump().items() if k in launch.DEFAULTS and v is not None}
+    try:
+        if body.remember:
+            launch.save_options(**opts)
+        canvas = await canvas_of(app)
+        unit = (canvas or {}).get("canvas_info", canvas or {}).get("canvas_list", [{}])
+        loaded = {int(t["tray_id"]) for t in spools.loaded(canvas or {})}
+        for m in body.slot_map or []:
+            if canvas is not None and int(m["tray_id"]) not in loaded:
+                raise ValueError(f"la bobine {m['tray_id']} n'est pas chargée dans le CANVAS")
+        payload = launch.params(
+            launch.printer_name(body.filename),
+            opts,
+            body.slot_map,
+            canvas_id=int(unit[0].get("canvas_id", 0)) if unit else 0,
+        )
+    except (ValueError, KeyError, TypeError) as err:
+        raise HTTPException(422, str(err)) from err
+    from pycentauri.client import PrinterError, RequestTimeoutError
+
+    try:
+        await app.state.manager.printer._cc2_request(1020, payload, timeout=30)
+    except RequestTimeoutError as err:
+        raise HTTPException(
+            504, "l'imprimante n'a pas confirmé le lancement : regarde son écran"
+        ) from err
+    except PrinterError as err:  # a refusal carries the printer's error code
+        code = re.search(r"error_code=(\d+)", str(err))
+        raise HTTPException(
+            409,
+            f"l'imprimante refuse le lancement (code {code.group(1) if code else '?'}) : impression "
+            "déjà en cours, fichier absent ou bobine choisie vide",
+        ) from err
+    pos = {int(t["tray_id"]): int(t.get("pos", t["tray_id"])) for t in spools.loaded(canvas or {})}
+    stock.record_route(
+        Path(body.filename).name,
+        {int(m["t"]): pos.get(int(m["tray_id"]), int(m["tray_id"])) for m in body.slot_map or []},
+    )
+    return {"ok": True, "sent": payload}
+
+
+class ProgrammeIn(BaseModel):
+    at: float
+    launch: LaunchIn
+    silencieux: bool = False  # silent speed (50 %) once it really prints
+    lumiere_eteinte: bool = False  # light off, and the watcher leaves it off for this print
+
+
 class RenameIn(BaseModel):
     name: str
 
@@ -322,6 +412,16 @@ class ReviewIn(BaseModel):
     notes: dict[str, int] = {}  # question -> mark 0..5 (aftercare.QUESTIONS)
 
 
+class ShortIn(BaseModel):
+    textes: dict[str, str] = (
+        {}
+    )  # titre, accroche, demande, fin, voix (short.TEXTS): empty keeps the default
+    voix: str | None = (
+        None  # the Voxtral voice of the voice-over (slug), None: the one kept or [short] voix
+    )
+    sous_titres: bool = True
+
+
 class QueueIn(BaseModel):
     name: str
 
@@ -348,6 +448,9 @@ class SurvIn(BaseModel):
 
 class TestIn(BaseModel):
     filaments: list[str] = []
+
+
+PREVIEW_BYTES = 200 * 2**20  # previews kept in memory: an AI model weighs up to 40 MB
 
 
 def lab_router(cfg: config.Config) -> APIRouter:
@@ -412,7 +515,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                     existing.append(same.name)
                     continue
                 dest = _new_model_path(n)
-                dest.write_bytes(d)
+                config.write_atomic(dest, d, mode=0o644)
                 names.append(dest.name)
                 names += _split_plates(dest)["plates"]
             if not names:
@@ -420,7 +523,9 @@ def lab_router(cfg: config.Config) -> APIRouter:
             if len(names) == 1:
                 return {"name": names[0], "names": names, "plates": [], "existing": existing}
             return {"name": names[0], "names": names, "existing": existing}
-        if same := _same_model(name, data):  # the same file imported again: open the one already there
+        if same := _same_model(
+            name, data
+        ):  # the same file imported again: open the one already there
             return {"name": same.name, "names": [same.name], "plates": [], "existing": [same.name]}
         dest = _new_model_path(name)
         with dest.open("wb") as out:
@@ -439,10 +544,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
 
     # --- print queue: G-codes to print one after the other; the next one starts by hand (the bed must be cleared)
     def _queue() -> list[str]:
-        try:
-            q = json.loads((config.MODELS_DIR / ".queue.json").read_text())
-        except (OSError, ValueError):
-            return []
+        q = config.read_json(config.MODELS_DIR / ".queue.json", [])
         return [
             n for n in q if isinstance(n, str) and (config.MODELS_DIR / n).exists()
         ]  # deleted files drop out
@@ -454,6 +556,20 @@ def lab_router(cfg: config.Config) -> APIRouter:
     @r.get("/queue")
     def queue_get() -> list[str]:
         return _queue()
+
+    @r.get("/queue/estimations")
+    def queue_estimations() -> list[int | None]:
+        """OrcaSlicer's estimate of each queued file, in seconds (None: unreadable), in queue order."""
+        from . import durees
+
+        return [durees.estimation(n) for n in _queue()]
+
+    @r.get("/durees")
+    def durees_reelles() -> dict[str, Any]:
+        """How far real print times strayed from the estimates: factors {bas, mediane, haut}, n prints."""
+        from . import durees
+
+        return {**durees.fourchette(), "silencieux": durees.fourchette(mode=durees.SILENCIEUX)}
 
     @r.post("/queue")
     def queue_add(body: QueueIn) -> list[str]:
@@ -495,7 +611,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 existing.append(same.name)
                 continue
             dest = _new_model_path(name)
-            dest.write_bytes(data)
+            config.write_atomic(dest, data, mode=0o644)
             if (
                 dest.suffix.lower() in mesh.CAD_EXT
             ):  # a STEP is read by none of trimesh's loaders: GLB at once
@@ -599,6 +715,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
             raise HTTPException(422, str(err)) from err
 
     preview_cache: dict[tuple, bytes] = {}
+    sante.a_vider(preview_cache.clear)
 
     @r.get("/models/{name}/pieces")
     async def model_pieces(name: str) -> list[dict[str, Any]]:
@@ -659,14 +776,16 @@ def lab_router(cfg: config.Config) -> APIRouter:
         cache = {"ETag": etag, "Cache-Control": "private, no-cache"}
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers=cache)
-        if key not in preview_cache:
+        glb = preview_cache.get(key)  # read once: a clean-up (sante) may empty the cache at any time
+        if glb is None:
             try:
                 glb = await asyncio.to_thread(colors.preview_glb_bytes, src, mapping, palette)
             except Exception as err:  # noqa: BLE001
                 raise HTTPException(422, f"aperçu impossible: {err}") from err
-            preview_cache.clear() if len(preview_cache) > 32 else None
+            while preview_cache and sum(len(x) for x in preview_cache.values()) + len(glb) > PREVIEW_BYTES:
+                preview_cache.pop(next(iter(preview_cache)), None)
             preview_cache[key] = glb
-        return Response(preview_cache[key], media_type="model/gltf-binary", headers=cache)
+        return Response(glb, media_type="model/gltf-binary", headers=cache)
 
     # --- first-day setup ------------------------------------------------------------
     @r.get("/setup")
@@ -789,12 +908,23 @@ def lab_router(cfg: config.Config) -> APIRouter:
         )
 
     @r.post("/parametric/{key}")
-    async def parametric_create(key: str, values: dict[str, Any]) -> dict[str, str]:
+    async def parametric_create(
+        key: str, values: dict[str, Any], base: str | None = None
+    ) -> dict[str, Any]:
+        from . import recettes
+
         try:
-            out = await asyncio.to_thread(parametric.create, key, values)
+            return await asyncio.to_thread(recettes.create, key, values, base)
         except ValueError as err:
             raise HTTPException(422, str(err)) from err
-        return {"name": out.name}
+
+    @r.get("/models/{name}/recette")
+    def model_recipe(name: str) -> dict[str, Any]:
+        """The settings a made-to-measure part was made with, to change them ({} for any other model)."""
+        from . import recettes
+
+        _model_path(name)
+        return recettes.of(name) or {}
 
     @r.get("/models/{name}/match-spools")
     async def match_spools(name: str, request: Request) -> dict[str, Any]:
@@ -823,7 +953,9 @@ def lab_router(cfg: config.Config) -> APIRouter:
                     next((t["color"] for t in trays if t["pos"] == k), None) for k in range(4)
                 )
                 lost = spools.merged(a["colours"], trays)
-                if lost:  # repainting would fuse two distinct colours on one spool: keep the model's own
+                if (
+                    lost
+                ):  # repainting would fuse two distinct colours on one spool: keep the model's own
                     res["warnings"] = spools.merged_warnings(lost) + res["warnings"]
                 p = (
                     {"palette": None}
@@ -965,6 +1097,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
         return await asyncio.to_thread(coupe.coupe, src, couche, face)
 
     cut_cache: dict[tuple, tuple[dict[str, Any], bytes]] = {}
+    sante.a_vider(cut_cache.clear)
 
     def _cut(
         name: str, height: float | None, map: str | None, pal: str | None = None
@@ -972,7 +1105,8 @@ def lab_router(cfg: config.Config) -> APIRouter:
         src = _model_path(name)
         palette = _pal(pal.split(",") if pal else None)
         key = (src.name, src.stat().st_mtime, height, map or "", config.dowel_play(), palette)
-        if key not in cut_cache:
+        got = cut_cache.get(key)
+        if got is None:
             mapping = (
                 {int(a): int(b) for a, b in (x.split(":") for x in map.split(",") if x)}
                 if map
@@ -982,8 +1116,8 @@ def lab_router(cfg: config.Config) -> APIRouter:
                 src, mapping=mapping, height_mm=height, palette=palette
             )
             cut_cache.clear() if len(cut_cache) > 8 else None
-            cut_cache[key] = (summary, cast("bytes", view.export(file_type="glb")))
-        return cut_cache[key]
+            got = cut_cache[key] = (summary, cast("bytes", view.export(file_type="glb")))
+        return got
 
     @r.get("/models/{name}/cut-plan")
     async def cut_plan(
@@ -1265,20 +1399,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
 
     # --- is the plate empty? the camera compared with a photo of the empty plate ---------------------
     async def _plate_photo(request: Request) -> bytes:
-        """A camera photo with the chamber light on (switched on for it, then back as it was)."""
-        from . import bedcheck, vision
-
-        mgr = request.app.state.manager
-        jpeg = await vision.grab(mgr)
-        if not bedcheck.dark(jpeg) or not getattr(mgr, "enable_control", False):
-            return jpeg
-        await asyncio.wait_for(mgr.printer.set_light(True), 10)
-        try:
-            await asyncio.sleep(2.5)  # the camera adjusts to the light
-            return await vision.grab(mgr)
-        finally:
-            with contextlib.suppress(Exception):
-                await asyncio.wait_for(mgr.printer.set_light(False), 10)
+        return await plate_photo(request.app)
 
     @r.get("/plateau")
     async def plate_check(request: Request) -> dict[str, Any]:
@@ -1491,6 +1612,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
         )
 
     defects_cache: dict[tuple, dict[str, Any]] = {}
+    sante.a_vider(defects_cache.clear)
 
     @r.get("/models/{name}/defects")
     async def defects(name: str) -> dict[str, Any]:
@@ -1502,14 +1624,15 @@ def lab_router(cfg: config.Config) -> APIRouter:
             raise HTTPException(400, "diagnostic possible pour GLB, OBJ, PLY, STL, OFF et DAE")
         st = path.stat()
         key = (name, st.st_mtime_ns, st.st_size)
-        if key not in defects_cache:
+        got = defects_cache.get(key)
+        if got is None:
             try:
-                defects_cache[key] = await asyncio.to_thread(repair.diagnose, path)
+                got = defects_cache[key] = await asyncio.to_thread(repair.diagnose, path)
             except (ValueError, OSError) as err:
                 raise HTTPException(422, f"diagnostic impossible : {err}") from err
             while len(defects_cache) > 8:
                 defects_cache.pop(next(iter(defects_cache)))
-        return defects_cache[key]
+        return got
 
     @r.get("/models/{name}/cut-preview.glb")
     async def cut_glb(
@@ -1598,13 +1721,7 @@ def lab_router(cfg: config.Config) -> APIRouter:
         return res
 
     async def _canvas(request: Request) -> dict[str, Any] | None:
-        try:
-            return cast(
-                "dict[str, Any]",
-                (await asyncio.wait_for(request.app.state.manager.printer.canvas_status(), 15)).raw,
-            )
-        except (OSError, RuntimeError, TimeoutError, httpx.HTTPError):
-            return None
+        return await canvas_of(request.app)
 
     @r.get("/entretien")
     def entretien() -> list[dict[str, Any]]:
@@ -1685,66 +1802,45 @@ def lab_router(cfg: config.Config) -> APIRouter:
             Path(name).name,
             {m["t"]: pos.get(m["tray_id"], m["tray_id"]) for m in out.get("slot_map", [])},
         )
+        from . import durees
+
+        out["estim_s"] = durees.estimation(name)
         return out
 
     @r.post("/print/start")
     async def print_start(body: LaunchIn, request: Request) -> dict[str, Any]:
         """Start a file already on the printer, with the CC2's options and the spool map."""
-        if not getattr(request.app.state.manager, "enable_control", False):
+        return await demarrer(request.app, body)
+
+    @r.get("/programme")
+    def programme_get() -> dict[str, Any]:
+        """The scheduled start, if any ("prevu"), and how the last one ended ("dernier")."""
+        from . import programme
+
+        return programme.lire()
+
+    @r.post("/programme")
+    def programme_set(body: ProgrammeIn, request: Request) -> dict[str, Any]:
+        """Start ``launch.filename`` at ``at`` (epoch s): checked again (printer, plate, file) at that time."""
+        from . import programme
+
+        if not getattr(request.app.state, "control", False):
             raise HTTPException(403, "lecture seule : relance avec --control")
-        from . import alerts
-
-        w = getattr(request.app.state, "watcher", None)
-        if w is not None and w.prev is not None and w.prev not in alerts.IDLE:
-            raise HTTPException(
-                409, "l'imprimante imprime déjà : ajoute ce fichier à la file d'attente"
-            )
-        opts = {
-            k: v for k, v in body.model_dump().items() if k in launch.DEFAULTS and v is not None
-        }
         try:
-            if body.remember:
-                launch.save_options(**opts)
-            canvas = await _canvas(request)
-            unit = (canvas or {}).get("canvas_info", canvas or {}).get("canvas_list", [{}])
-            loaded = {int(t["tray_id"]) for t in spools.loaded(canvas or {})}
-            for m in body.slot_map or []:
-                if canvas is not None and int(m["tray_id"]) not in loaded:
-                    raise ValueError(f"la bobine {m['tray_id']} n'est pas chargée dans le CANVAS")
-            payload = launch.params(
-                launch.printer_name(body.filename),
-                opts,
-                body.slot_map,
-                canvas_id=int(unit[0].get("canvas_id", 0)) if unit else 0,
+            launch_body = body.launch.model_dump(exclude_none=True)
+            options = {"silencieux": body.silencieux, "lumiere_eteinte": body.lumiere_eteinte}
+            prevu = programme.programmer(
+                body.launch.filename, body.at, launch_body, options=options
             )
-        except (ValueError, KeyError, TypeError) as err:
+            return {"prevu": prevu}
+        except ValueError as err:
             raise HTTPException(422, str(err)) from err
-        from pycentauri.client import PrinterError, RequestTimeoutError
 
-        try:
-            await request.app.state.manager.printer._cc2_request(1020, payload, timeout=30)
-        except RequestTimeoutError as err:
-            raise HTTPException(
-                504, "l'imprimante n'a pas confirmé le lancement : regarde son écran"
-            ) from err
-        except PrinterError as err:  # a refusal carries the printer's error code
-            code = re.search(r"error_code=(\d+)", str(err))
-            raise HTTPException(
-                409,
-                f"l'imprimante refuse le lancement (code {code.group(1) if code else '?'}) : impression "
-                "déjà en cours, fichier absent ou bobine choisie vide",
-            ) from err
-        pos = {
-            int(t["tray_id"]): int(t.get("pos", t["tray_id"])) for t in spools.loaded(canvas or {})
-        }
-        stock.record_route(
-            Path(body.filename).name,
-            {
-                int(m["t"]): pos.get(int(m["tray_id"]), int(m["tray_id"]))
-                for m in body.slot_map or []
-            },
-        )
-        return {"ok": True, "sent": payload}
+    @r.delete("/programme")
+    def programme_delete() -> dict[str, Any]:
+        from . import programme
+
+        return {"annule": programme.annuler("annulé depuis l'atelier")}
 
     @r.get("/canvas/bobines")
     async def loaded_spools(request: Request) -> list[dict[str, Any]]:
@@ -1808,6 +1904,40 @@ def lab_router(cfg: config.Config) -> APIRouter:
 
         threading.Thread(target=work, daemon=True).start()
         return job
+
+    ia_jobs: dict[str, dict[str, Any]] = {}
+
+    @r.post("/models/{name}/tranche-ia")
+    def tranche_ia_start(name: str, body: PrepareIn) -> dict[str, Any]:
+        """« Tranchage IA » in the background (measure, look, try, choose); poll GET /tranche-ia/{id}."""
+        from . import tranche_ia
+
+        src = _model_path(name)
+        if src.suffix.lower() == ".gcode":
+            raise HTTPException(400, "déjà tranché : l'IA tranche un modèle, pas un G-code")
+        if any(j["state"] == "running" for j in ia_jobs.values()):
+            raise HTTPException(409, "un tranchage IA est déjà en cours : attends qu'il finisse")
+        cid = uuid.uuid4().hex[:10]
+        job = ia_jobs[cid] = {"id": cid, "state": "running", "model": name, "etapes": []}
+        base = _base_args(body)
+
+        def work() -> None:
+            try:
+                job.update(tranche_ia.lancer(src, base, job.update))
+                job["state"] = "done"
+            except Exception as err:  # noqa: BLE001 - the page shows it, the server lives on
+                job.update(state="error", error=str(err)[:300])
+            while len(ia_jobs) > 10:
+                ia_jobs.pop(next(iter(ia_jobs)))
+
+        threading.Thread(target=work, daemon=True).start()
+        return job
+
+    @r.get("/tranche-ia/{cid}")
+    def tranche_ia_get(cid: str) -> dict[str, Any]:
+        if cid not in ia_jobs:
+            raise HTTPException(404, "tranchage IA inconnu")
+        return ia_jobs[cid]
 
     estimate_lock = asyncio.Lock()  # one slice at a time: a quick succession of clicks queues up
 
@@ -2129,7 +2259,7 @@ class StartToken:
     can read the token as the page does. Pause, stop and the rest stay free: stopping must never wait.
     """
 
-    PATHS = {"/print/start", "/lab/api/print/start"}
+    PATHS = {"/print/start", "/lab/api/print/start", "/lab/api/programme"}
     HEADER = "x-cc2-jeton"
 
     def __init__(self, app: Any, token: str) -> None:
@@ -2144,7 +2274,9 @@ class StartToken:
             got = dict(scope.get("headers", [])).get(self.HEADER.encode(), b"")
             if not secrets.compare_digest(got, self.token):
                 body = json.dumps(
-                    {"detail": "Lancement refusé : jeton absent ou périmé (recharge la page de l'atelier)."}
+                    {
+                        "detail": "Lancement refusé : jeton absent ou périmé (recharge la page de l'atelier)."
+                    }
                 ).encode()
                 await send(
                     {
@@ -2195,14 +2327,19 @@ def _add_alerts(app: FastAPI) -> None:
                 logging.getLogger(name).addHandler(term)
             w.say("Atelier démarré : je surveille l'imprimante.", "dim")
             task = asyncio.create_task(w.run(), name="cc2-alerts")
+            from . import programme
+
+            prog = asyncio.create_task(programme.boucle(a), name="cc2-programme")
+            soin = asyncio.create_task(sante.boucle(), name="cc2-sante")
             try:
                 yield
             finally:
                 for name in ("elegoo_lab", "pycentauri"):
                     logging.getLogger(name).removeHandler(term)
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError, Exception):
-                    await task
+                for t in (task, prog, soin):
+                    t.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await t
 
     app.router.lifespan_context = lifespan
 
@@ -2264,6 +2401,76 @@ def _add_alerts(app: FastAPI) -> None:
         except FileNotFoundError as err:
             raise HTTPException(404, "Introuvable") from err
         return FileResponse(p, media_type="video/mp4" if p.suffix == ".mp4" else "image/jpeg")
+
+    # --- a YouTube Short from a print (see short.py) ------------------------------------------------
+
+    @app.get("/lab/api/galerie/{entry}/short/etat", include_in_schema=False)
+    def galerie_short_state(entry: str) -> dict[str, Any]:
+        from . import short
+
+        try:
+            return short.state(entry)
+        except FileNotFoundError as err:
+            raise HTTPException(404, "Introuvable") from err
+
+    @app.post("/lab/api/galerie/{entry}/short", include_in_schema=False)
+    def galerie_short(entry: str, body: ShortIn) -> dict[str, Any]:
+        """Blocking (ffmpeg, a few seconds): a plain def, run in FastAPI's thread pool."""
+        from . import short
+
+        try:
+            res = short.build(entry, body.textes, body.voix, body.sous_titres)
+        except FileNotFoundError as err:
+            raise HTTPException(404, "Introuvable") from err
+        except short.ShortError as err:
+            raise HTTPException(422, str(err)) from err
+        res.pop("entree", None)
+        return res
+
+    @app.get("/lab/api/short/voix", include_in_schema=False)
+    def short_voices() -> list[dict[str, Any]]:
+        """Mistral's French voices, through vibe's sign-in (see voixoff.py)."""
+        from . import voixoff
+
+        try:
+            return voixoff.voices()
+        except voixoff.VoixError as err:
+            raise HTTPException(503, str(err)) from err
+
+    @app.post("/lab/api/galerie/{entry}/short/ecrire", include_in_schema=False)
+    def galerie_short_write(entry: str) -> dict[str, Any]:
+        """The vibe CLI (Mistral) looks at the part and writes the texts (about 10 s, thread pool)."""
+        from . import short
+
+        try:
+            return short.ecrire(entry)
+        except FileNotFoundError as err:
+            raise HTTPException(404, "Introuvable") from err
+        except short.ShortError as err:
+            raise HTTPException(503, str(err)) from err
+
+    @app.post("/lab/api/galerie/{entry}/clip/{which}", include_in_schema=False)
+    async def galerie_clip(entry: str, which: str, file: UploadFile = File(...)) -> dict[str, Any]:
+        from . import short
+
+        try:
+            return await asyncio.to_thread(short.save_clip, entry, which, file.file)
+        except FileNotFoundError as err:
+            raise HTTPException(404, "Introuvable") from err
+        except short.ShortError as err:
+            raise HTTPException(422, str(err)) from err
+
+    @app.delete("/lab/api/galerie/{entry}/clip/{which}", include_in_schema=False)
+    def galerie_clip_drop(entry: str, which: str) -> dict[str, bool]:
+        from . import short
+
+        try:
+            short.drop_clip(entry, which)
+        except FileNotFoundError as err:
+            raise HTTPException(404, "Introuvable") from err
+        except short.ShortError as err:
+            raise HTTPException(422, str(err)) from err
+        return {"ok": True}
 
     @app.delete("/lab/api/galerie/{entry}", include_in_schema=False)
     def galerie_delete(entry: str) -> dict[str, bool]:
@@ -2371,7 +2578,6 @@ def _add_alerts(app: FastAPI) -> None:
     app.router.routes[0:0] = added
 
 
-
 def _install_ascii_upload(cls: Any) -> None:
     """Wrap ``cls.upload_file`` so the printer always gets an ASCII file name (launch.printer_name)."""
     _upload_file = cls.upload_file
@@ -2388,6 +2594,7 @@ def _install_ascii_upload(cls: Any) -> None:
 
     _upload_ascii._ascii_name = True  # type: ignore[attr-defined]
     cls.upload_file = _upload_ascii
+
 
 def create_app(
     *,
@@ -2431,6 +2638,7 @@ def create_app(
     )  # G-code paths and previews compress ~2.5x
     app.add_middleware(SameOriginGuard)
     start_token = secrets.token_urlsafe(24)
+    app.state.control = enable_control  # read before the printer connection exists (programme_set)
     app.add_middleware(StartToken, token=start_token)
     if lan:
         from . import access

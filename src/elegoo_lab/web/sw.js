@@ -1,6 +1,6 @@
 // Atelier CC2 service worker: the app shell loads instantly and says so clearly when the PC is off.
 // Printer data and the workshop API are never cached: they must always be live.
-const SHELL = 'cc2-shell-v1';
+const SHELL = 'cc2-shell-v2';
 const STATIC = ['/lab/', '/lab/offline.html', '/lab/js/i18n.js', '/lab/i18n/en.json', '/lab/vendor/three.module.js', '/lab/icons/icon-192.png', '/lab/manifest.webmanifest'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(STATIC)).then(() => self.skipWaiting())); });
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('/lab/offline.html')));
     return;
   }
-  if (url.pathname.startsWith('/lab/vendor/') || url.pathname.startsWith('/lab/icons/')) {   // big, rarely changing
+  if (url.pathname.startsWith('/lab/vendor/') || url.pathname.startsWith('/lab/icons/') || url.pathname.startsWith('/lab/fonts/')) {   // big, rarely changing
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => {
       if (r.ok) caches.open(SHELL).then(c => c.put(e.request, r.clone()));
       return r;

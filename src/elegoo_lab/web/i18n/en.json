@@ -44,6 +44,8 @@
 ". Puis": ". Then",
 ". Relance l'atelier sur la vraie imprimante : arrête-le puis lance": ". Restart the workshop on the real printer: stop it, then run",
 ". Règle les filaments puis tranche.": ". Set the filaments then slice.",
+"2 €": "€2 coin",
+"3 parois au moins : ce sont elles qui portent.": "At least 3 walls: they carry the load.",
 ": active « Atelier CC2 ».": ": turn on “Atelier CC2”.",
 ": aucun maillage à réparer": ": no mesh to repair",
 ": avant un nettoyage de buse ou un changement de plateau.": ": before a nozzle cleaning or a plate change.",
@@ -72,8 +74,11 @@
 "Activer les notifications": "Enable notifications",
 "Activer les supports": "Enable supports",
 "Activer les supports en arbre": "Enable tree supports",
+"Activité récente": "Recent activity",
 "Actualiser": "Refresh",
 "Adresse IP": "IP address",
+"Affichage": "Display",
+"Affichage, langue, aide": "Display, language, help",
 "Afficher les dimensions": "Show dimensions",
 "Afficher les fichiers techniques": "Show technical files",
 "Agrandie à": "Scaled up to",
@@ -96,8 +101,10 @@
 "Alertes sur le téléphone : activées": "Phone alerts: on",
 "Alertes sur le téléphone, appli fermée": "Phone alerts, app closed",
 "Alignée": "Aligned",
+"Aller plus loin": "Go further",
 "Allume-la et termine l'assistant de l'écran (langue, Wi-Fi ou câble, nivellement automatique).": "Switch it on and finish the screen's wizard (language, Wi-Fi or cable, automatic levelling).",
 "Allumer": "Turn on",
+"Allumée, et sur le même réseau ?": "Is it on, and on the same network?",
 "Aléatoire (pas de ligne visible)": "Random (no visible line)",
 "Alésage (trou central)": "Bore (centre hole)",
 "Analyse du modèle…": "Analysing the model…",
@@ -118,17 +125,21 @@
 "Après le test des chevilles : choisis le jeu du premier trou où la cheville entre à la main, serrée sans forcer. Il sert à toutes les prochaines découpes.": "After the dowel test: pick the clearance of the first hole where the dowel goes in by hand, tight without forcing. It is used for all future cuts.",
 "Arbre (recommandé) — s'enlève facilement": "Tree (recommended) — easy to remove",
 "Arbre fin — le plus léger": "Thin tree — the lightest",
+"Arbre ordinaire : l'arbre fin fait échouer OrcaSlicer en couches de 0,28 mm.": "Ordinary tree: the slim tree makes OrcaSlicer fail with 0.28 mm layers.",
 "Arbre solide — pièces lourdes ou hautes": "Strong tree — heavy or tall parts",
 "Ardoise": "Slate",
 "Arrière": "Back",
 "Arrêt demandé": "Stop requested",
+"Arrêt propre": "Clean shutdown",
 "Arrêter": "Stop",
 "Arrêter : garde le doigt appuyé 2 secondes.": "Stop: keep your finger pressed for 2 seconds.",
+"Arrêter l'impression": "Stop the print",
 "Arrêter l'impression en cours ? Elle ne pourra pas être reprise.": "Stop the current print? It can't be resumed.",
 "Arrêtée": "Stopped",
 "Arrêt…": "Stopping…",
 "Assembler": "Assemble",
 "Assembler des pièces": "Assemble parts",
+"Assembler le tout": "Put it all together",
 "Assembler plusieurs pièces, une couleur chacune": "Assemble several parts, one colour each",
 "Assemblé :": "Assembled:",
 "Assemblé et tranché avec les bobines du CANVAS :": "Assembled and sliced with the CANVAS spools:",
@@ -147,6 +158,7 @@
 "Aucun disque USB détecté.": "No USB disk detected.",
 "Aucun défaut de surface trouvé : seule l'orientation des faces posait problème.": "No surface defect found: only the face orientation was a problem.",
 "Aucun fichier. Envoie un G-code depuis l'atelier.": "No file. Send a G-code from the workshop.",
+"Aucun modèle choisi : décris une pièce à fabriquer (« un vase de 10 cm », « un crochet mural ») ou touche 📷 pour joindre la photo d'un objet plat posé sur une feuille, puis donne sa taille réelle.": "No model chosen: describe a part to make (“a 10 cm vase”, “a wall hook”) or tap 📷 to attach a photo of a flat object lying on a sheet of paper, then give its real size.",
 "Aucun workflow dans workflows/": "No workflow in workflows/",
 "Aucune": "None",
 "Aucune alerte de ce niveau.": "No alert at this level.",
@@ -154,19 +166,26 @@
 "Aucune impression enregistrée.": "No print recorded.",
 "Aucune impression pour l'instant.": "No print yet.",
 "Aucune impression pour l'instant. Chaque impression lancée apparaîtra ici avec sa vidéo en accéléré, sa photo et son coût.": "No print yet. Every print you start will show up here with its timelapse, photo and cost.",
+"Aucune limite de débit dans le profil : risque de sous-extrusion à grande vitesse.": "No flow limit in the profile: risk of under-extrusion at high speed.",
 "Aucune pièce ne correspond.": "No piece matches.",
+"Aucune proposition n'a pu être tranchée : regarde les messages ci-dessous.": "No proposal could be sliced: see the messages below.",
 "Aucune purge ni tour : le changement de couleur est juste le changement de bobine. Le plus économe et le plus rapide, mais un court mélange des deux couleurs apparaît après chaque changement. Essai à surveiller.": "No purge and no tower: the colour change is just the spool change. The most economical and fastest, but a short blend of the two colours shows after each change. Experimental, keep an eye on it.",
 "Auto (système)": "Auto (system)",
 "Automatique": "Automatic",
 "Autoriser": "Allow",
 "Autour de la pièce": "Around the part",
 "Autres options": "Other options",
+"Auxiliaire": "Auxiliary",
+"Avance de pression": "Pressure advance",
+"Avancement de la fabrication": "Progress of the build",
 "Avancé": "Advanced",
 "Avant": "Front",
 "Avant d'en lancer une autre : plateau vide et propre (l'atelier le vérifie à la caméra).": "Before starting another: empty, clean plate (the workshop checks it with the camera).",
 "Avant de lancer :": "Before starting:",
 "Avec l'appli": "With the",
 "Avertissements": "Warnings",
+"Avis de l'IA non suivi": "AI opinion not followed",
+"Avis de l'IA suivi": "AI opinion followed",
 "Bac Gridfinity": "Gridfinity bin",
 "Bandes de bas en haut : bobines 1, 2, 3, 4, dans les couleurs chargées.": "Bands from bottom to top: spools 1, 2, 3, 4, in the loaded colours.",
 "Base évasée (pied d'éléphant)": "Flared base (elephant's foot)",
@@ -183,8 +202,11 @@
 "Bobines CANVAS": "CANVAS spools",
 "Bobines changées dans le CANVAS : association mise à jour": "Spools changed in the CANVAS: mapping updated",
 "Bobines chargées": "Loaded spools",
+"Bobines du CANVAS": "CANVAS spools",
 "Bobines du CANVAS non lues (imprimante injoignable) : proposition automatique.": "CANVAS spools not read (printer unreachable): automatic suggestion.",
 "Bobines du CANVAS non lues : couleurs indicatives.": "CANVAS spools not read: colours are indicative.",
+"Bobines non lues : l'imprimante est injoignable.": "Spools not read: the printer cannot be reached.",
+"Bordure ajoutée : la pièce tient sur peu de surface ou monte haut.": "Brim added: the part rests on little surface or is tall.",
 "Bordure d'adhérence": "Adhesion brim",
 "Bordure de": "Brim of",
 "Bouchon du filament externe anormal": "External filament plug abnormal",
@@ -199,6 +221,8 @@
 "Cadre": "Frame",
 "Caisson": "Chamber",
 "Calcul des positions…": "Computing positions…",
+"Calculé d'après l'épaisseur de plastique, comme si les parties pleines étaient imprimées à 100 % : un aperçu, pas une mesure.": "Worked out from the plastic's thickness, as if solid parts were printed at 100%: a preview, not a measurement.",
+"Calculé d'après l'épaisseur de plastique, comme si les parties pleines étaient imprimées à 100 % : un aperçu, pas une mesure. Le maillage de ce modèle n'est pas fermé, l'éclairage peut être faux.": "Worked out from the plastic's thickness, as if solid parts were printed at 100%: a preview, not a measurement. This model's mesh is not closed, the lighting may be wrong.",
 "Calcul…": "Computing…",
 "Calibrage - Doit être faite sur l'écran de l'imprimante": "Calibration - must be done on the printer's screen",
 "Calibrations automatiques": "Automatic calibrations",
@@ -207,13 +231,17 @@
 "Caméra en direct": "Live camera",
 "Caméra figée": "Camera frozen",
 "Caméra indisponible : nouvel essai…": "Camera unavailable: retrying…",
+"Caméra indisponible : vérifie que l'imprimante est allumée et en mode LAN.": "Camera unavailable: check that the printer is on and in LAN mode.",
 "Caméra indisponible, nouvel essai…": "Camera unavailable, retrying…",
+"Canette": "Can",
 "Capteur de température de la buse défaillant": "Nozzle temperature sensor faulty",
 "Capteur de température du plateau défaillant": "Bed temperature sensor faulty",
+"Carte": "Card",
 "Cases en largeur": "Cells widthwise",
 "Cases en longueur": "Cells lengthwise",
 "Ce lien ne mène pas à un modèle (STL, 3MF, OBJ, GLB, PLY ou G-code).": "This link doesn't lead to a model (STL, 3MF, OBJ, GLB, PLY or G-code).",
 "Ce lien pointe vers le réseau local : refusé.": "This link points to the local network: refused.",
+"Ce modèle est plus grand que le plateau : il sera découpé. Change sa hauteur dans Réglages, la découpe suivra.": "This model is bigger than the plate: it will be cut. Change its height in Settings, the cut will follow.",
 "Ce modèle ne peut pas être retouché au pinceau (aperçu indisponible).": "This model can't be touched up with the brush (preview unavailable).",
 "Ce mois": "This month",
 "Centauri Carbon 2": "Centauri Carbon 2",
@@ -222,7 +250,9 @@
 "Cette page ne donne pas le fichier directement (le site demande souvent d'être connecté). Télécharge le modèle puis dépose-le dans la bibliothèque.": "This page doesn't give the file directly (the site often requires you to be signed in). Download the model, then drop it in the library.",
 "Changement de couleur": "Colour change",
 "Changement de filament": "Filament change",
+"Changements de couleur CANVAS": "CANVAS colour changes",
 "Changer le filtre d'extraction": "Replace the exhaust filter",
+"Changer les dimensions, voir l'intérieur": "Change the sizes, look inside",
 "Charge une nouvelle bobine dans le canal indiqué puis reprends l'impression.": "Load a new spool in the indicated channel, then resume the print.",
 "Chargement anormal : l'extrudeur est probablement bouché": "Abnormal loading: the extruder is probably clogged",
 "Chargement de filament - Doit être faite sur l'écran de l'imprimante": "Filament loading - must be done on the printer's screen",
@@ -230,11 +260,16 @@
 "Chargement trop long : le filament patine ou l'extrudeur est bouché": "Loading too long: the filament is slipping or the extruder is clogged",
 "Charger / décharger un filament": "Load / unload a filament",
 "Charger le CANVAS": "Load the CANVAS",
+"Chauffes coupées à la fin.": "Heaters switched off at the end.",
 "Chercher une pièce": "Search for a part",
+"Chez toi": "At your place",
 "Chiffon sec puis une fine couche de graisse ; courroies tendues sans excès. Des tiges sèches ou sales trompent la mise en origine sans capteur.": "Dry cloth then a thin layer of grease; belts tight but not overly. Dry or dirty rods fool the sensorless homing.",
+"Choisi par toi.": "Chosen by you.",
 "Choisir": "Choose",
+"Choisir l'heure de départ : l'atelier la lancera tout seul": "Choose the start time: the workshop will start it by itself",
 "Choisir la meilleure pose": "Pick the best pose",
 "Choisir le jeu des trous utilisé pour assembler les pièces découpées.": "Choose the hole clearance used to assemble cut parts.",
+"Choisir une photo": "Choose a photo",
 "Choisis la bande la plus lisse, sans trous entre les lignes ni bourrelets, paroi au pied à coulisse la plus proche de 1,6 mm.": "Pick the smoothest band, without gaps between lines or bulges, wall measured closest to 1.6 mm with calipers.",
 "Choisis un modèle d'abord": "Pick a model first",
 "Choisis un modèle dans l'Atelier, ou importe un fichier STL / 3MF.": "Pick a model in the Workshop, or import an STL / 3MF file.",
@@ -244,13 +279,17 @@
 "Choisis une bobine pour au moins une pièce": "Pick a spool for at least one part",
 "Choisis une image de départ": "Pick a starting image",
 "Choisis une pièce de la bibliothèque : elle se met à côté de": "Pick a piece from the library: it goes next to",
+"Cibler": "Target",
+"Cinq étapes, dans l'ordre. Compte une heure, impressions de test comprises.": "Five steps, in order. Allow one hour, test prints included.",
 "Clic gauche : peindre · clic droit : tourner · molette : zoom": "Left click: paint · right click: rotate · wheel: zoom",
+"Clique sur la vue 3D l'endroit précis à confier à l'assistant (le marqueur suit la pièce, l'assistant reçoit les coordonnées)": "Click in the 3D view the exact spot to give to the assistant (the marker follows the part, the assistant receives the coordinates)",
 "Coche ce que tu vois : l'atelier explique pourquoi et garde la correction pour la prochaine impression de ce modèle.": "Tick what you see: the workshop explains why and keeps the fix for the next print of this model.",
 "Code accepté, numéro de série": "Code accepted, serial number",
 "Code d'accès": "Access code",
 "Code d'accès et mode LAN": "Access code and LAN mode",
 "Code d'accès refusé par MQTT ou firmware trop différent : vérifie le code, puis signale le message ci-dessus (le protocole de la CC2 n'est pas documenté officiellement).": "Access code refused by MQTT or firmware too different: check the code, then report the message above (the CC2's protocol isn't officially documented).",
 "Code d'accès requis": "Access code required",
+"Colle cyanoacrylate ou époxy": "Cyanoacrylate or epoxy glue",
 "Colonnes — surfaces planes en surplomb": "Columns — flat overhanging surfaces",
 "Combien de grammes restent sur cette bobine ?": "How many grams are left on this spool?",
 "ComfyUI injoignable sur": "ComfyUI unreachable at",
@@ -262,15 +301,18 @@
 "Compartiments en profondeur": "Compartments depthwise",
 "Concentrique (suit le contour)": "Concentric (follows the outline)",
 "Connecter l'imprimante": "Connect the printer",
+"Connexion coupée pendant le travail.": "Connection lost during the work.",
 "Connexion à la caméra…": "Connecting to the camera…",
 "Connexion…": "Connecting…",
 "Conseiller : rien à signaler, prêt à trancher": "Advisor: nothing to report, ready to slice",
 "Conseillée": "Recommended",
 "Consigne envoyée": "Target sent",
 "Consigne pour la figurine (optionnel, en anglais)": "Instructions for the figurine (optional, in English)",
+"Contrôle CC2": "CC2 check",
 "Contrôler dimensions, angles et qualité des parois.": "Check dimensions, corners and wall quality.",
 "Copie impossible ici": "Cannot copy here",
 "Copier": "Copy",
+"Copier la liste": "Copy the list",
 "Cordes d'Archimède (cercles)": "Archimedean chords (circles)",
 "Corrections de la dernière impression appliquées": "Fixes from the last print applied",
 "Cotes": "Dimensions",
@@ -283,6 +325,8 @@
 "Couche seule": "Single layer",
 "Couche suivante": "Next layer",
 "Couche –": "Layer –",
+"Couches": "Layers",
+"Couches de 0,20 mm : plus fines, chaque couche coûterait un changement de couleur de plus.": "0.20 mm layers: any finer and each layer would cost one more colour change.",
 "Couches décalées d'un coup": "Layers suddenly shifted",
 "Couches mal soudées (buse un peu froide) ou parois trop fines.": "Layers poorly fused (nozzle a bit cold) or walls too thin.",
 "Couches pleines dessous": "Bottom solid layers",
@@ -297,12 +341,15 @@
 "Couleur en cours": "Current colour",
 "Couleurs": "Colours",
 "Couleurs conservées": "Colours kept",
+"Couleurs d'origine": "Original colours",
+"Couleurs d'origine du modèle.": "The model's own colours.",
 "Couleurs d'origine rétablies": "Original colours restored",
 "Couleurs propres": "Clean colours",
 "Couleurs qui bavent les unes sur les autres": "Colours bleeding into each other",
 "Couleurs reportées depuis l'original": "Colours carried over from the original",
-"Coupe": "Cross-section",
+"Coupe": "Section",
 "Coupe les chauffes, les ventilateurs et la lumière. Pour couper le courant : interrupteur de l'imprimante": "Turns off heaters, fans and light. To cut the power: the printer's switch",
+"Coupes en biais (15°, 30°) si elles passent par une section plus fine": "Slanted cuts (15°, 30°) when they go through a thinner section",
 "Courbe de Hilbert (labyrinthe)": "Hilbert curve (maze)",
 "Couture (point de départ de chaque couche)": "Seam (where each layer starts)",
 "Couture ici (début de chaque couche)": "Seam here (where each layer starts)",
@@ -313,6 +360,7 @@
 "Créer": "Create",
 "Créer la pièce": "Create the part",
 "Créer le fichier": "Create the file",
+"Créer sur mesure": "Make to measure",
 "Créer une copie fermée, couleurs gardées": "Create a closed copy, colours kept",
 "Créer une pièce sur mesure": "Create a custom part",
 "Créer une pièce sur mesure (boîte, étiquette, crochet…)": "Create a custom part (box, label, hook…)",
@@ -327,14 +375,23 @@
 "Dans l'ensemble": "Overall",
 "Dans l'onglet Imprimante, clique une bobine pour régler son stock et sa couleur.": "In the Printer tab, click a spool to set its remaining stock and colour.",
 "Dans l'ordre : chaque test valide quelque chose dont le suivant a besoin. Coche ce que tu constates, l'atelier s'en souvient.": "In order: each test checks something the next one needs. Tick what you see, the workshop remembers it.",
-"De côté": "Side",
+"Dans les limites du plateau": "Within the plate limits",
+"De côté": "From the side",
 "De dessus": "Top",
-"De face": "Front",
+"De face": "From the front",
 "De face : en couleur ce qui est imprimé": "Front view: printed part in colour",
+"De haut": "From above",
 "Debout (de haut en bas)": "Standing (top to bottom)",
+"Dedans": "Inside",
+"Demande avec tes mots : « perce un trou de 6 mm pour un aimant en haut », « mets-le à 80 mm de haut ». L'assistant agit lui-même sur le modèle ; avec Blender ouvert, il peut modéliser en vrai CAO. Le bouton « Cibler » pose une épingle : il recevra l'endroit exact avec ton message.": "Ask in your own words: “drill a 6 mm hole for a magnet at the top”, “make it 80 mm tall”. The assistant changes the model itself; with Blender open, it can do real CAD modelling. The “Target” button drops a pin: it will receive the exact spot with your message.",
+"Demander les étapes à l'assistant": "Ask the assistant for the steps",
+"Demander son avis à l'IA (elle regarde le modèle et choisit parmi les coupes proposées ; plus long)": "Ask the AI for its opinion (it looks at the model and chooses among the proposed cuts; slower)",
+"Demander à l'assistant": "Ask the assistant",
+"Demander à l'assistant : créer une pièce, d'après une photo ou une description": "Ask the assistant: make a part from a photo or a description",
 "Denture en développante, module et nombre de dents au choix.": "Involute teeth, module and number of teeth of your choice.",
 "Dernière impression": "Last print",
 "Dernière sauvegarde :": "Last backup:",
+"Derrière": "Behind",
 "Derrière le plateau (essuyage)": "Behind the plate (wiping)",
 "Des zones de la pièce sont dans le vide (surplombs) : active les supports ou change l'orientation.": "Parts of the model are in the air (overhangs): enable supports or change the orientation.",
 "Des zones penchées n'avaient rien dessous.": "Tilted areas had nothing underneath.",
@@ -350,6 +407,7 @@
 "Diamètre (mm)": "Diameter (mm)",
 "Diamètre de vis": "Screw diameter",
 "Diamètre des câbles": "Cable diameter",
+"Dimensions": "Sizes",
 "Disponible": "Available",
 "Disposition du plateau": "Plate layout",
 "Droit": "Straight",
@@ -358,6 +416,8 @@
 "Durée totale": "Total time",
 "Débit (tour de calibration, 1 = 100 %)": "Flow (calibration tower, 1 = 100 %)",
 "Débit = le pourcentage de cette bande × 0,98 (débit du profil) : reporte-le dans Réglages avancés → Débit.": "Flow = that band's percentage × 0.98 (profile flow): enter it in Advanced settings → Flow.",
+"Débit et avance de pression laissés au profil : ils se règlent sur une tour de test.": "Flow and pressure advance left to the profile: they are tuned on a test tower.",
+"Débit limité par la matière": "Flow limited by the material",
 "Débutant": "Beginner",
 "Décalage Z (première couche)": "Z offset (first layer)",
 "Décalage avant / arrière (mm)": "Front / back offset (mm)",
@@ -365,6 +425,8 @@
 "Décalage gauche / droite (mm)": "Left / right offset (mm)",
 "Déchargement": "Unloading",
 "Déchargement de filament - Doit être faite sur l'écran de l'imprimante": "Filament unloading - must be done on the printer's screen",
+"Décoller la pièce": "Take the part off",
+"Décoller les pièces": "Take the pieces off",
 "Décollée ou coins relevés": "Came loose or corners lifted",
 "Décoratif": "Decorative",
 "Décoration de Noël prénom": "Christmas ornament with a name",
@@ -374,6 +436,7 @@
 "Découpé en": "Cut into",
 "Découpée en pièces": "Cut into pieces",
 "Décris l'objet à générer": "Describe the object to generate",
+"Décris la pièce à fabriquer : « une boîte de 100 × 60 mm avec couvercle »…": "Describe the part to make: “a 100 × 60 mm box with a lid”…",
 "Déjà entamée…": "Already started…",
 "Déjà envoyé sur l'imprimante": "Already sent to the printer",
 "Déjà prêt pour la CC2 : rien à changer": "Already ready for the CC2: nothing to change",
@@ -385,6 +448,7 @@
 "Déposer des fichiers": "Drop files",
 "Désactiver": "Turn off",
 "Désactiver la sauvegarde auto": "Disable automatic backup",
+"Désactivée : les angles seront gonflés.": "Disabled: the corners will bulge.",
 "Détaillé": "Detailed",
 "Détails fins nets": "Sharp fine details",
 "Détails firmware": "Firmware details",
@@ -408,6 +472,7 @@
 "Engage chaque filament jusqu'à ce que l'écran affiche la bobine comme chargée (1 à 4, de gauche à droite).": "Feed each filament until the screen shows the spool as loaded (1 to 4, left to right).",
 "Engrenage droit": "Spur gear",
 "Enregistrer": "Save",
+"Enregistrer l'image": "Save the image",
 "Enregistré dans": "Saved in",
 "Ensuite, lance la suivante de la file :": "Then start the next one in the queue:",
 "Entretien": "Maintenance",
@@ -426,12 +491,17 @@
 "Erreur système": "System error",
 "Essai, prototype : couches épaisses, le moins de temps et de filament.": "Test, prototype: thick layers, the least time and filament.",
 "Essaie la cheville dans chaque trou (1 à 5 encoches = jeu 0,05 à 0,25 mm).": "Try the dowel in each hole (1 to 5 notches = clearance 0.05 to 0.25 mm).",
+"Essais de tranchage…": "Slicing trials…",
+"Essayer": "Try on",
+"Ex. : perce un trou de 6 mm pour un aimant en haut": "E.g.: drill a 6 mm hole for a magnet at the top",
 "Exemplaires sur le plateau": "Copies on the plate",
 "Extrême": "Ludicrous",
+"Fabriquer, étape par étape": "Make it, step by step",
 "Face": "Front",
 "Faire le bilan": "Review it",
 "Faire le ménage": "Clean up",
 "Faire le ménage…": "Clean up…",
+"Fais-en une pièce : le plus grand côté mesure … mm, épaisseur 3 mm": "Make a part of it: the longest side is … mm, 3 mm thick",
 "Fait": "Done",
 "Fermer": "Close",
 "Fermer la fenêtre": "Close the window",
@@ -455,19 +525,25 @@
 "Filament non détecté pendant l'auto-test de chargement": "Filament not detected during the loading self-test",
 "Filament à charger dans chaque bobine": "Filament to load in each spool",
 "File d'attente": "Print queue",
+"File d'impression": "Print queue",
 "Filetage métrique ISO de M3 à M10 ; le jeu compense le plastique.": "ISO metric thread from M3 to M10; the clearance makes up for the plastic.",
 "Fils fins entre les parties": "Thin strings between the parts",
+"Fin prévue": "Expected end",
 "Fin vers": "Ends around",
 "Fines sur les pentes, épaisses sur les parois droites": "Thin on slopes, thick on straight walls",
+"Finir avant": "Finish before",
 "Firmware non reconnu : mode safe actif, les commandes listées ci-dessous sont bloquées.": "Unrecognised firmware: safe mode on, the commands listed below are blocked.",
 "Forme": "Shape",
 "Fort : les petites zones aussi (moins de 10 % d'une couche)": "Strong: small areas too (under 10 % of a layer)",
+"Fourchette par défaut (pas encore assez d'impressions terminées pour la caler sur ton imprimante).": "Default range (not enough finished prints yet to fit it to your printer).",
 "Fragile, couches qui se séparent": "Fragile, layers splitting",
 "G-code déjà tranché": "G-code already sliced",
 "G-code prêts pour ce modèle": "G-codes ready for this model",
+"G-code relu : tout est bon": "G-code checked: all good",
 "Galerie": "Gallery",
 "Galerie des impressions": "Print gallery",
 "Garder ces options pour les prochaines fois": "Keep these options for next time",
+"Garder cette taille": "Keep this size",
 "Garder la taille d'origine": "Keep the original size",
 "Garder pour la prochaine fois": "Keep for next time",
 "Garder seulement le commun": "Keep only what both share",
@@ -480,6 +556,8 @@
 "Gomme": "Eraser",
 "Gouttes ou pâtés aux changements de couleur": "Drops or blobs at colour changes",
 "Grammes": "Grams",
+"Grand format : hauteur finale, découpe et bilan": "Large format: final height, cutting and summary",
+"Grand format tranché": "Large format sliced",
 "Grille": "Grid",
 "Guide : ce qu'il faut savoir sur la CC2": "Guide: what you need to know about the CC2",
 "Guide : préparer et imprimer": "Guide: prepare and print",
@@ -500,6 +578,7 @@
 "Hauteur du dos": "Back height",
 "Hauteur du dossier": "Back height",
 "Hauteur finale (mm)": "Final height (mm)",
+"Hauteur finale voulue (mm, 20 à 1500)": "Wanted final height (mm, 20 to 1500)",
 "Historique": "History",
 "Hors ligne": "Offline",
 "IA : raté, en pause": "AI: failure, paused",
@@ -532,6 +611,9 @@
 "Imprimante → Bobines CANVAS": "Printer → CANVAS spools",
 "Imprime la tour de débit (onglet Démarrage) et reporte la valeur ; vérifie que la bobine tourne librement.": "Print the flow tower (Setup tab) and enter the value; check that the spool turns freely.",
 "Imprimer": "Print",
+"Imprimer chaque couleur à part (pièces à coller, aucun changement de bobine)": "Print each colour separately (pieces to glue, no spool change)",
+"Imprimer la pièce": "Print the part",
+"Imprimer les pièces": "Print the pieces",
 "Imprimer les pièces de test": "Print the test parts",
 "Imprimer maintenant": "Print now",
 "Imprimé avec la bobine chargée": "Printed with loaded spool",
@@ -549,13 +631,18 @@
 "Je viens de mettre une bobine neuve": "I just put on a new spool",
 "Jeu d'impression": "Print clearance",
 "Jeu du couvercle": "Lid clearance",
+"Joindre une photo": "Attach a photo",
+"Joindre une photo (objet ou dessin posé à plat)": "Attach a photo (a flat object or drawing)",
 "L'IA de détection des ratés (modèle libre d'Obico) n'est pas encore installée : 200 Mo, une seule fois. Elle tourne sur ce PC, aucune image ne sort de la maison.": "The failed-print AI (Obico's free model) isn't installed yet: 200 MB, once. It runs on this PC, no image leaves your home.",
+"L'IA regarde la pièce…": "The AI is looking at the part…",
 "L'IA regardera la caméra pendant la prochaine impression.": "The AI will watch the camera during the next print.",
 "L'application a besoin du PC où tourne l'atelier.": "The app needs the PC where the workshop runs.",
 "L'archive ne contient aucun modèle (STL, 3MF, OBJ…).": "The archive contains no model (STL, 3MF, OBJ…).",
+"L'assistant a peut-être continué sur le serveur : la bibliothèque est rechargée, regarde les nouveaux fichiers.": "The assistant may have carried on on the server: the library was reloaded, look for new files.",
 "L'atelier ne répond pas": "The workshop doesn't respond",
 "L'atelier retire le filament de chaque impression terminée. Corrige ici si tu as pesé la bobine (sans le support vide, environ 250 g pour une bobine plastique).": "The workshop takes off the filament of each finished print. Correct it here if you weighed the spool (without the empty reel, about 250 g for a plastic reel).",
 "L'atelier surveille l'imprimante en continu, même sans page ouverte : début, pause, plus de filament, fin (avec une photo), arrêt et erreur.": "The workshop watches the printer continuously, even with no page open: start, pause, out of filament, end (with a photo), stop and error.",
+"L'atelier tourne encore avec son ancienne version : redémarre-le.": "The workshop is still running its previous version: restart it.",
 "L'imprimante imprime déjà.": "The printer is already printing.",
 "L'imprimante répond sur": "The printer answers on",
 "L'imprimante s'arrête quand la pièce atteint cette hauteur, la buse se gare au-dessus du bac à déchets. Reprends depuis l'écran ou l'onglet Imprimante.": "The printer stops when the part reaches this height and the nozzle parks above the waste bin. Resume from the screen or the Printer tab.",
@@ -575,21 +662,27 @@
 "La fermeture de la grille d'extraction a échoué": "Closing the exhaust grille failed",
 "La forme apparaît en transparence sur le modèle pendant que tu la règles. Position : depuis le centre du modèle, dans ses propres axes (Z vers le haut). Un nouveau fichier est créé, l'original reste intact.": "The shape shows see-through on the model while you set it. Position: from the model's centre, in its own axes (Z up). A new file is created, the original stays untouched.",
 "La même": "The same one",
+"La pièce déborde sur le coin avant droit, réservé à la machine.": "The part overlaps the front right corner, reserved for the machine.",
+"La pièce quitte le plateau dans un nouveau modèle ; l'original reste dans la bibliothèque": "The piece leaves the plate in a new model; the original stays in the library",
 "La plaque qui reçoit les bacs, à poser au fond d'un tiroir.": "The baseplate that holds the bins, to put at the bottom of a drawer.",
 "La plus discrète": "The most discreet",
 "La prochaine fois : mode multicolore Équilibré (tour d'essuyage).": "Next time: Balanced multicolour mode (wipe tower).",
 "La prochaine fois : plus de couches dessus et lissage de la face la plus haute.": "Next time: more top layers and ironing of the highest face.",
 "La prochaine fois : supports en arbre, déclenchés plus tôt (40°).": "Next time: tree supports, triggered earlier (40°).",
 "La prochaine fois : une paroi de plus, buse +5 °C, remplissage gyroïde.": "Next time: one more wall, nozzle +5 °C, gyroid infill.",
+"La proposition de l'IA prenait bien plus de temps sans couches plus fines.": "The AI proposal took much longer without finer layers.",
 "La purge entre deux couleurs ne suffisait pas.": "The purge between two colours wasn't enough.",
 "La suivante se lance quand l'impression en cours est finie et le plateau vidé.": "The next one starts when the current print is finished and the plate cleared.",
 "La tour change de débit tous les 4 mm au-dessus du socle (90 % en bas, +2 % par bande).": "The tower changes flow every 4 mm above the base (90 % at the bottom, +2 % per band).",
 "La tour change de valeur tous les 2,5 mm au-dessus du socle (0,000 en bas, +0,005 par bande).": "The tower changes value every 2.5 mm above the base (0.000 at the bottom, +0.005 per band).",
 "La tête a sauté des pas : choc, courroie ou vitesse trop haute.": "The head skipped steps: a knock, a belt or too high a speed.",
+"Lampe": "Lamp",
 "Lancement impossible :": "Start failed:",
+"Lancement programmé": "Scheduled start",
 "Lancer": "Start",
 "Lancer l'impression": "Start the print",
 "Lancer l'impression sur la CC2": "Start the print on the CC2",
+"Lancer à…": "Start at…",
 "Langue": "Language",
 "Langue · Language": "Language · Langue",
 "Largeur": "Width",
@@ -599,6 +692,7 @@
 "Largeur de bordure (mm)": "Brim width (mm)",
 "Laver le plateau PEI": "Wash the PEI plate",
 "Le PC est-il allumé, avec": "Is the PC on, with",
+"Le Short apparaîtra ici": "The Short will appear here",
 "Le X gravé sur le dessus est net et à 0,6 mm de profondeur.": "The X engraved on top is sharp and 0.6 mm deep.",
 "Le caisson est en surchauffe": "The chamber is overheating",
 "Le capot avant de la tête (avec son ventilateur) s'est décroché": "The head's front cover (with its fan) has come off",
@@ -609,29 +703,41 @@
 "Le coupe-filament n'a pas été enfoncé pendant la coupe": "The filament cutter wasn't pressed during cutting",
 "Le coupe-filament ne s'est pas relâché normalement": "The filament cutter didn't release normally",
 "Le couvercle s'emboîte grâce à une lèvre ; le jeu règle le serrage.": "The lid fits on with a lip; the clearance sets how tight it is.",
+"Le détail pièce par pièce de la découpe arrivera au prochain redémarrage de l'atelier.": "The piece-by-piece detail of the cut will come after the next restart of the workshop.",
 "Le fichier n'a pas d'unité réelle : taille de figurine proposée, à ajuster.": "The file has no real unit: figurine size suggested, adjust it.",
 "Le jour où l'imprimante arrive": "The day the printer arrives",
+"Le matériel, les pièces à imprimer et l'assemblage, en 3D": "What you need, the pieces to print and the assembly, in 3D",
 "Le modèle n'est pas un volume fermé (trous, faces inversées). Le slicer le répare souvent, mais mieux vaut le réparer avant : une copie fermée est créée (reconstruite si le maillage est trop abîmé), l'original est gardé.": "The model isn't a closed volume (holes, flipped faces). The slicer often repairs it, but it's better to repair it first: a closed copy is created (rebuilt if the mesh is too damaged), the original is kept.",
 "Le modèle n'était pas un volume fermé : copie réparée «": "The model wasn't a closed volume: repaired copy “",
 "Le plateau chauffant ne monte pas en température comme prévu": "The heated bed doesn't heat up as expected",
 "Le plateau est en surchauffe": "The bed is overheating",
+"Le plateau est palpé juste sous la pièce avant l'impression.": "The plate is probed just under the part before printing.",
 "Le plateau est vide": "The plate is empty",
 "Le plateau est vide : mémoriser": "The plate is empty: remember it",
+"Le plateau resterait froid : cette matière n'est pas prévue pour le plateau choisi, la première couche ne collerait pas.": "The plate would stay cold: this material is not meant for the chosen plate, the first layer would not stick.",
+"Le projet": "The project",
+"Le résultat": "The result",
 "Le site répond": "The site answers",
+"Le tranchage IA envoie deux images de la pièce à Mistral.": "AI slicing sends two pictures of the part to Mistral.",
 "Le tube PTFE du canal est peut-être débranché : vérifie qu'il est enfoncé aux deux bouts.": "The channel's PTFE tube may be disconnected: check that it is pushed in at both ends.",
 "Le téléphone doit être sur le même Wi-Fi que ce PC.": "The phone must be on the same Wi-Fi as this PC.",
 "Le téléphone est-il sur le Wi-Fi de la maison ?": "Is the phone on the home Wi-Fi?",
 "Le ventilateur n° 1 est en défaut": "Fan no. 1 is faulty",
+"Lecture des pièces…": "Reading the pieces…",
 "Lecture du G-code…": "Reading the G-code…",
 "Lecture seule : l'atelier tourne sans --control.": "Read-only: the workshop runs without --control.",
 "Lecture seule : relance avec": "Read-only: restart with",
 "Lecture seule : relance avec cc2 --control dash": "Read-only: restart with cc2 --control dash",
 "Les 5 carrés sont lisses, sans trous entre les lignes (trop haut) ni crêtes ou transparence (trop bas).": "The 5 squares are smooth, without gaps between lines (too high) or ridges or see-through spots (too low).",
 "Les alertes arrivent bien sur ce téléphone.": "Alerts do reach this phone.",
+"Les bobines chargées dans le CANVAS.": "The spools loaded in the CANVAS.",
 "Les carrés des coins ressemblent à celui du centre : sinon relancer le nivellement automatique.": "The corner squares look like the centre one: otherwise run automatic levelling again.",
+"Les chauffes ne sont pas coupées en fin de fichier.": "The heaters are not switched off at the end of the file.",
+"Les coupes en biais laissaient une pièce trop grande : coupes alignées gardées.": "The slanted cuts left a piece too big: aligned cuts kept.",
 "Les fils partent au pistolet à chaleur (passage rapide) ou à la pince. Le Silk prend l'humidité : sèche la bobine (50 °C, 6 h).": "Strings come off with a heat gun (quick pass) or with pliers. Silk absorbs moisture: dry the spool (50 °C, 6 h).",
 "Les gouttes partent au cutter, pièce froide. La prochaine fois : mode Équilibré, la buse s'essuie sur une tour avant de revenir sur la pièce.": "Drops come off with a cutter, once the part is cold. Next time: Balanced mode, the nozzle wipes on a tower before going back to the part.",
 "Les réglages d'origine du profil CC2, sans changement.": "The CC2 profile's original settings, unchanged.",
+"Les textes": "The texts",
 "Lettres droites, sur une barre": "Straight letters, on a bar",
 "Lien": "Link",
 "Lien du fichier ou de la page": "Link to the file or page",
@@ -643,12 +749,14 @@
 "Lime légèrement l'arête du bas. La prochaine fois : plateau 5 °C plus froid.": "Lightly file the bottom edge. Next time: plate 5 °C cooler.",
 "Lire couche par couche": "Play layer by layer",
 "Lissage du dessus": "Top ironing",
+"Liste copiée": "List copied",
 "Liste indisponible (certains firmwares ne la fournissent pas)": "List unavailable (some firmware versions don't provide it)",
 "Lithophanie photo": "Photo lithophane",
 "Longueur": "Length",
 "Longueur (mm)": "Length (mm)",
 "Longueur (vis, entretoise)": "Length (screw, spacer)",
 "Lumière": "Light",
+"Lumière de la pièce": "Room light",
 "Lumière éteinte": "Light off",
 "Lumière éteinte · Allumer": "Light off · Turn on",
 "Lèvre pour empiler": "Stacking lip",
@@ -662,10 +770,17 @@
 "Maquette UI": "UI mockup",
 "Marche avec un lien direct vers un STL, 3MF, OBJ, GLB ou un zip, et avec les pages qui donnent ce lien. MakerWorld et Thingiverse demandent d'être connecté : télécharge le fichier puis dépose-le.": "Works with a direct link to an STL, 3MF, OBJ, GLB or a zip, and with pages that give such a link. MakerWorld and Thingiverse require you to be signed in: download the file, then drop it in.",
 "Marge autour du texte": "Margin around the text",
+"Marquer comme fait": "Mark as done",
+"Masquer": "Hide",
 "Masquer les défauts": "Hide the defects",
 "Matière": "Material",
+"Mesure de la pièce…": "Measuring the part…",
+"Mesure la pièce, la fait regarder par l'IA, essaie plusieurs réglages pour de vrai et garde le meilleur": "Measures the part, has the AI look at it, really tries several settings and keeps the best",
+"Mesurer": "Measure",
 "Mets jusqu'à 4 bobines dans le CANVAS, à gauche de l'imprimante.": "Load up to 4 spools into the CANVAS, on the left of the printer.",
 "Mettre au repos": "Put to rest",
+"Mettre en file": "Add to queue",
+"Mettre en pause": "Pause",
 "Mettre en pause automatiquement si l'IA est sûre": "Pause automatically when the AI is sure",
 "Mettre l'impression en pause ?": "Pause the print?",
 "Mettre l'imprimante au repos ? Chauffes, ventilateurs et lumière coupés. Pour l'éteindre complètement, utilise son interrupteur.": "Put the printer to rest? Heaters, fans and light turned off. To switch it off completely, use its power switch.",
@@ -687,6 +802,7 @@
 "Modèles": "Models",
 "Moins d'options": "Fewer options",
 "Monocouleur rapide et propre : couches de 0,20 mm, intérieur et accélérations poussés, paroi extérieure au rythme du profil Elegoo.": "Fast and clean single colour: 0.20 mm layers, faster inside and higher accelerations, outer wall at the Elegoo profile's pace.",
+"Monter le Short": "Edit the Short",
 "Montrer en rouge ce qui aura besoin de supports": "Show in red what will need supports",
 "Motif de la face du dessus": "Top surface pattern",
 "Motif de remplissage": "Infill pattern",
@@ -701,8 +817,10 @@
 "Niveler le plateau avant chaque impression": "Level the bed before each print",
 "Nivellement": "Levelling",
 "Nivellement complet du plateau": "Full bed levelling",
+"Nivellement sous la pièce": "Levelling under the part",
 "Noir": "Black",
 "Nom": "Name",
+"Nom de filament inconnu de la CC2 : elle refuserait le fichier.": "Filament name unknown to the CC2: it would refuse the file.",
 "Nom du modèle assemblé": "Name of the assembled model",
 "Nombre de câbles": "Number of cables",
 "Nombre de dents": "Number of teeth",
@@ -724,6 +842,7 @@
 "Options par défaut au lancement d'une impression": "Default options when starting a print",
 "Opération": "Operation",
 "OrcaSlicer a échoué (code": "OrcaSlicer failed (code",
+"OrcaSlicer refuse ce plateau (-101) : deux trajets se gênent. Réduis la pièce ou écarte-la du bord, ou change de type de supports.": "OrcaSlicer refuses this plate (-101): two paths collide. Make the part smaller, move it away from the edge, or change the support type.",
 "Ordre d'impression": "Print order",
 "Oreilles aux angles": "Mouse ears at corners",
 "Organiseur à compartiments": "Compartment organiser",
@@ -768,15 +887,19 @@
 "Pendant l'impression, la bobine en cours est entourée.": "While printing, the spool in use is highlighted.",
 "Pense à vider le bac de purge.": "Remember to empty the purge bin.",
 "Percer (enlever la forme)": "Drill (remove the shape)",
+"Percer ou ajouter": "Drill or add",
 "Percer ou ajouter une forme": "Drill or add a shape",
 "Percer un trou ou ajouter une forme": "Drill a hole or add a shape",
 "Peu de contact avec le plateau": "Little contact with the plate",
 "Photo": "Photo",
 "Photo de fin d'impression": "End-of-print photo",
 "Photo du plateau": "Photo of the plate",
+"Photo jointe": "Photo attached",
 "Photo → figurine 3D en couleurs (Qwen + TRELLIS.2, ≈ 9 min)": "Photo → coloured 3D figurine (Qwen + TRELLIS.2, ≈ 9 min)",
 "Photo → image de figurine seulement (≈ 40 s, pour essayer)": "Photo → figurine image only (≈ 40 s, to try)",
+"Pince coupante": "Flush cutters",
 "Pinceau": "Brush",
+"Pivoter / arrêter la rotation": "Rotate / stop rotating",
 "Pièce": "Part",
 "Pièce créée :": "Part created:",
 "Pièce haute et fine": "Tall, thin part",
@@ -788,16 +911,21 @@
 "Pièce par pièce ignoré : chaque exemplaire reprendrait toutes les couleurs ; couche par couche, ils se partagent chaque changement.": "One piece at a time skipped: every copy would go through all the colours again; layer by layer, they share each change.",
 "Pièce par pièce ignoré : la pièce est découpée, chacun de ses morceaux est déjà imprimé l'un après l'autre.": "One piece at a time skipped: the part is cut, each of its pieces already prints one after the other.",
 "Pièce par pièce ignoré : toutes les pièces de ce plateau portent les mêmes couleurs, et couche par couche elles partagent déjà chaque changement.": "One piece at a time skipped: every piece on this plate wears the same colours, and layer by layer they already share each change.",
+"Pièce plus grande que le plateau : pas d'essai, elle sera découpée.": "Part larger than the plate: no trial, it will be cut into pieces.",
+"Pièce à colorer": "Piece to colour",
+"Pièces": "Pieces",
 "Place 4 bobines de": "Put 4 spools of",
 "Plan vu de dessus : la pièce en gris, les supports en orange": "Top view: the part in grey, the supports in orange",
 "Plaque Gridfinity": "Gridfinity baseplate",
 "Plateau": "Plate",
+"Plateau chauffé": "Heated plate",
 "Plateau froid (SuperTack)": "Cool plate (SuperTack)",
 "Plateau froid : tu peux retirer la pièce": "Plate cold: you can remove the part",
 "Plateau ingénierie": "Engineering plate",
 "Plateau vidé : lancer la suivante": "Plate cleared: start the next one",
 "Plateau vu de dessus, avant en bas": "Plate seen from above, front at the bottom",
 "Plein écran": "Full screen",
+"Plus": "More",
 "Plus d'actions": "More actions",
 "Plus d'options": "More options",
 "Plus de changement de couleur": "No more colour changes",
@@ -807,12 +935,14 @@
 "Plus fines sur les pentes (dômes et arrondis plus lisses)": "Thinner on slopes (smoother domes and curves)",
 "Plus grand que le plateau": "Larger than the plate",
 "Plus grand que le plateau (256 mm)": "Larger than the plate (256 mm)",
+"Plus grand que le plateau : la pièce sera découpée.": "Bigger than the plate: the part will be cut.",
 "Plus tard": "Later",
 "Plusieurs couleurs : vide le bac de purge à l'arrière avant la prochaine impression.": "Several colours: empty the purge bin at the back before the next print.",
 "Porte-clés prénom (2 couleurs)": "Name keychain (2 colours)",
 "Pose l'imprimante sur un support rigide et plat, plateau propre et bien en place, puis relance. Signalé : si la buse insiste toujours au même endroit, arrête (elle peut abîmer le PEI) et rebranche les câbles des capteurs de pesée.": "Put the printer on a rigid, flat surface, plate clean and properly seated, then start again. Reported: if the nozzle keeps pressing at the same spot, stop (it can damage the PEI) and reconnect the load-cell sensor cables.",
 "Position de la buse": "Nozzle position",
 "Posée": "Laid",
+"Pour la publication": "For publishing",
 "Pour le": "For the",
 "Pour tiroir ou bureau : nombre de cases réglable.": "For a drawer or a desk: adjustable number of cells.",
 "Pour téléphone ou tablette, incliné, avec passage du câble de charge.": "For a phone or tablet, tilted, with a slot for the charging cable.",
@@ -821,6 +951,7 @@
 "Pour vérifier le plateau à la caméra avant chaque impression : quand il est vide, mémorise-le.": "To check the plate with the camera before each print: when it is empty, remember it.",
 "Première couche": "First layer",
 "Première couche écrasée par un plateau trop chaud.": "First layer squashed by a plate that's too hot.",
+"Prends en photo l'endroit prévu, puis tourne et déplace l'objet dessus. La photo reste sur cet appareil.": "Take a photo of the spot, then turn and move the object on it. The photo stays on this device.",
 "Pressure advance (tour de calibration)": "Pressure advance (calibration tower)",
 "Prix (€ / kg)": "Price (€ / kg)",
 "Profil Elegoo": "Elegoo profile",
@@ -828,16 +959,23 @@
 "Profondeur (cases)": "Depth (cells)",
 "Profondeur (mm)": "Depth (mm)",
 "Profondeur du crochet": "Hook depth",
+"Programmer": "Schedule",
+"Programmer…": "Schedule…",
+"Proposition de l'IA": "AI proposal",
+"Proposition de l'IA, vérifiée par un vrai tranchage.": "AI proposal, checked by a real slicing.",
 "Préchauffe": "Preheating",
 "Prénom": "Name",
 "Préparer": "Prepare",
 "Préparer et lancer une impression": "Prepare and start a print",
 "Préparer l'impression": "Prepare the print",
+"Préparer le matériel": "Get everything ready",
+"Préparer une impression": "Prepare a print",
 "Prête": "Ready",
 "Prêts": "Ready",
 "Prêts à imprimer": "Ready to print",
 "Puis": "Then",
 "Puis le bouton": "Then the",
+"Puissance": "Power",
 "Purges restantes, par couleur": "Purges left, by colour",
 "Qualité": "Quality",
 "Quatre étapes, dans l'ordre. Compte une heure, impressions de test comprises.": "Four steps, in order. Allow an hour, test prints included.",
@@ -847,7 +985,9 @@
 "Rangement modulaire standard (grille de 42 mm) : bacs empilables, cases, aimants.": "Standard modular storage (42 mm grid): stackable bins, compartments, magnets.",
 "Rapide": "Fast",
 "Raté détecté : impression mise en pause": "Failure detected: print paused",
+"Raté possible": "Possible failure",
 "Rayon des coins": "Corner radius",
+"Recadrer": "Fit to view",
 "Recentrer": "Re-centre",
 "Recharge auto": "Auto refill",
 "Recharge auto activée": "Auto refill on",
@@ -858,6 +998,7 @@
 "Refroidir": "Cool down",
 "Regarde l'écran de l'imprimante : il donne le détail et la marche à suivre.": "Look at the printer's screen: it gives the details and what to do.",
 "Regrouper": "Regroup",
+"Rejouer l'étape": "Replay the step",
 "Relief du prénom": "Name relief",
 "Relief du texte": "Text relief",
 "Remet les couleurs d'origine du modèle": "Restore the model's original colours",
@@ -867,9 +1008,12 @@
 "Remettre": "Reset",
 "Remplace la cartouche puis valide « Remplacé » sur l'écran de l'imprimante.": "Replace the cartridge then confirm “Replaced” on the printer's screen.",
 "Remplissage": "Infill",
+"Remplissage gyroïde : l'éclair ne porte que le dessus, pas les efforts.": "Gyroid infill: lightning only carries the top, not loads.",
+"Remplissage remonté à 15 % : la pièce doit tenir.": "Infill raised to 15%: the part has to hold.",
 "Renommer": "Rename",
 "Renommé en": "Renamed to",
 "Repeint avec les couleurs des bobines chargées :": "Repainted with the loaded spools' colours:",
+"Replier ou déplier l'assistant": "Fold or unfold the assistant",
 "Reporte ce jeu dans « Jeu des chevilles » ci-dessous : toutes les prochaines découpes l'utiliseront.": "Enter this clearance in “Dowel clearance” below: all future cuts will use it.",
 "Reprendre": "Resume",
 "Reprends depuis l'écran de l'imprimante.": "Resume from the printer's screen.",
@@ -881,6 +1025,7 @@
 "Requête refusée : elle ne vient pas de l'atelier.": "Request refused: it doesn't come from the workshop.",
 "Restant (g)": "Left (g)",
 "Reste": "Left",
+"Retenue": "Kept",
 "Retiens le premier trou où elle entre à la main, serrée mais sans forcer.": "Note the first hole where it goes in by hand, tight but without forcing.",
 "Retire la pièce et nettoie le plateau avant de lancer.": "Remove the part and clean the plate before starting.",
 "Retire la pièce, puis vérifie à nouveau. Si le plateau est bien vide (ombre, reflet), dis-le : la photo de référence est mise à jour.": "Remove the part, then check again. If the plate really is empty (shadow, reflection), say so: the reference photo gets updated.",
@@ -891,32 +1036,45 @@
 "Retire les morceaux de filament (le multiplexeur s'ouvre en pinçant ses clips), sèche la bobine si elle est cassante, puis recharge en tenant le filament jusqu'à ce qu'il s'engage.": "Remove the filament bits (the multiplexer opens by pinching its clips), dry the spool if it's brittle, then reload holding the filament until it engages.",
 "Retire les morceaux entre le CANVAS et la tête, vérifie le diamètre du filament (1,75 mm), puis recharge.": "Remove the bits between the CANVAS and the head, check the filament diameter (1.75 mm), then reload.",
 "Retire-les pièce froide, à la pince coupante, par petits morceaux. La prochaine fois : supports en arbre fins.": "Remove them once the part is cold, with flush cutters, in small pieces. Next time: thin tree supports.",
+"Retirer": "Remove",
 "Retirer de la file": "Remove from the queue",
+"Retirer la photo": "Remove the photo",
+"Retirer la zone ciblée": "Remove the targeted spot",
+"Retiré du fichier : l'imprimante nivelle tout le plateau elle-même.": "Removed from the file: the printer levels the whole plate itself.",
 "Retouche des couleurs": "Colour touch-up",
 "Retouche impossible :": "Touch-up failed:",
 "Retoucher les couleurs au pinceau": "Touch up colours with a brush",
 "Retrait anormal : un filament est peut-être cassé dans l'extrudeur": "Abnormal unloading: a filament may be broken in the extruder",
 "Retrait trop long : le filament patine dans le canal": "Unloading too long: the filament is slipping in the channel",
 "Revenir à l'atelier": "Back to the workshop",
+"Revoir l'ensemble": "Show everything",
+"Rien": "Nothing",
 "Rien de sélectionné": "Nothing selected",
 "Rien en cours": "Nothing in progress",
 "Rien ne répond sur": "Nothing answers on",
+"Rien pour l'instant": "Nothing yet",
 "Rien pour l'instant.": "Nothing yet.",
 "Rien pour l'instant. Lance une impression : chaque étape importante apparaîtra ici.": "Nothing yet. Start a print: each important step will show up here.",
 "Rien à nettoyer : la bibliothèque est propre.": "Nothing to clean: the library is tidy.",
 "Rondelle": "Washer",
 "Règle les couleurs et la taille, puis clique « Trancher ».": "Set the colours and size, then click « Slice ».",
+"Règles de l'atelier": "Workshop rules",
 "Récentes": "Recent",
 "Réessayer": "Try again",
 "Réessayer plus tard": "Try again later",
 "Réglage PID - Doit être faite sur l'écran de l'imprimante": "PID tuning - must be done on the printer's screen",
 "Réglage appliqué. Le conseiller revérifie.": "Setting applied. The advisor checks again.",
 "Réglage du Z offset - Doit être faite sur l'écran de l'imprimante": "Z offset adjustment - must be done on the printer's screen",
+"Réglage incompatible avec le CANVAS : la CC2 s'arrêterait en erreur 1243.": "Setting incompatible with the CANVAS: the CC2 would stop with error 1243.",
+"Réglages": "Settings",
 "Réglages avancés": "Advanced settings",
+"Réglages choisis d'après les mesures ; chaque pièce sera contrôlée au tranchage.": "Settings chosen from the measurements; each piece will be checked when sliced.",
+"Réglages de l'atelier d'après les mesures, vérifiés par un vrai tranchage.": "Workshop settings from the measurements, checked by a real slicing.",
 "Réglages remis comme avant": "Settings restored",
 "Réglages → Général → Informations → Réglages des certificats": "Settings → General → About → Certificate Trust Settings",
 "Réglages → Profil téléchargé → Installer": "Settings → Profile Downloaded → Install",
 "Régler": "Set",
+"Régler et trancher": "Set up and slice",
 "Régler l'assemblage des pièces découpées": "Set up the assembly of cut parts",
 "Régler la pressure advance : angles nets, sans renflement ni manque.": "Tune pressure advance: sharp corners, no bulge or gap.",
 "Régler le débit : parois pleines sans surépaisseur.": "Tune the flow: solid walls without over-extrusion.",
@@ -927,6 +1085,7 @@
 "Répare, met à la bonne taille, choisit la meilleure face, puis supports, bordure et découpe si besoin.": "Repairs, sizes, picks the best face, then supports, brim and cutting if needed.",
 "Réparer": "Repair",
 "Réparer automatiquement": "Repair automatically",
+"Réparer et poser": "Repair and lay flat",
 "STL · 3MF · OBJ · GLB · PLY · G-code": "STL · 3MF · OBJ · GLB · PLY · G-code",
 "Sable": "Sand",
 "Saisis le code d'accès affiché au lancement de l'atelier sur le PC.": "Enter the access code shown when the workshop started on the PC.",
@@ -955,6 +1114,8 @@
 "Solide": "Strong",
 "Solidité": "Strength",
 "Son et vibration": "Sound and vibration",
+"Sous le titre": "Under the title",
+"Sous-titres": "Subtitles",
 "Spirale étoilée": "Star spiral",
 "Sport": "Sport",
 "Stockage": "Storage",
@@ -962,6 +1123,7 @@
 "Suivi des impressions et alertes": "Print tracking and alerts",
 "Suivi interrompu": "Tracking interrupted",
 "Suivi pas encore démarré": "Tracking not started yet",
+"Suivre l'impression": "Follow the print",
 "Support de téléphone": "Phone stand",
 "Support ici": "Support here",
 "Support, crochet, boîte, pièce qui force : 4 parois et remplissage gyroïde.": "Support, hook, box, part under load: 4 walls and gyroid infill.",
@@ -970,26 +1132,34 @@
 "Supports ajoutés seulement là où tu les as peints.": "Supports added only where you painted them.",
 "Supports durs à enlever ou marques": "Supports hard to remove or marks",
 "Supports en arbre ajoutés : OrcaSlicer a trouvé des parties qui flotteraient sans support.": "Tree supports added: OrcaSlicer found parts that would float without support.",
+"Supports en arbre ajoutés : des zones mesurées pendent dans le vide.": "Tree supports added: measured areas hang in the air.",
 "Supports et couture au pinceau": "Supports and seam brush",
 "Supports faciles à enlever": "Supports easy to remove",
+"Supports retirés : rien ne pend dans le vide.": "Supports removed: nothing hangs in the air.",
 "Supports trop solides ou trop collés à la pièce.": "Supports too strong or too stuck to the part.",
 "Supprimer": "Delete",
 "Supprimer cette impression de la galerie (vidéo et photos) ?": "Delete this print from the gallery (video and photos)?",
+"Supprimer cette pièce": "Delete this piece",
 "Sur l'écran :": "On the screen:",
 "Sur l'écran de l'imprimante : Paramètres → Réseau, note l'adresse IP (ex. 192.168.1.42).": "On the printer's screen: Settings → Network, write down the IP address (e.g. 192.168.1.42).",
 "Sur le côté droit": "On the right side",
 "Sur le côté gauche": "On the left side",
+"Sur le téléphone": "On the phone",
 "Surface reconstruite à partir du volume : l'original était trop abîmé pour une simple réparation": "Surface rebuilt from the volume: the original was too damaged for a simple repair",
 "Surfaces lisses (dessus, côtés)": "Smooth surfaces (top, sides)",
 "Surplombs": "Overhangs",
 "Surplombs sans support": "Overhangs without support",
+"Surveillance non installée": "Watch not installed",
 "Surveillance par caméra": "Camera monitoring",
+"Surveillance prête": "Watch ready",
 "Surveiller l'impression": "Watch the print",
+"Surveillée par l'IA": "Watched by AI",
 "Sélectionner plusieurs fichiers": "Select several files",
 "TPU : il ne passe pas par le CANVAS. Utilise le canal 1 avec l'adaptateur TPU, ou alimente la tête directement. Décoche le nivellement : il chauffe le plateau à 60 °C, le TPU en veut 35.": "TPU: it doesn't go through the CANVAS. Use channel 1 with the TPU adapter, or feed the head directly. Untick levelling: it heats the plate to 60 °C, TPU wants 35.",
 "Ta note, de 0 à 5": "Your mark, from 0 to 5",
 "Ta photo en relief : elle apparaît devant une lampe. Impression debout, remplissage 100 %.": "Your photo in relief: it appears in front of a lamp. Printed upright, 100 % infill.",
 "Tableau": "Dashboard",
+"Tableau de bord": "Dashboard",
 "Tableau de bord CC2": "CC2 dashboard",
 "Tableau de bord de la Centauri Carbon 2": "Centauri Carbon 2 dashboard",
 "Tableau de bord plein écran (pour une tablette)": "Full-screen dashboard (for a tablet)",
@@ -1000,10 +1170,14 @@
 "Taille du pinceau": "Brush size",
 "Taille en %": "Size in %",
 "Taille et réglages": "Size and settings",
+"Taille gardée pour le tranchage": "Size kept for slicing",
 "Taille réelle :": "Real size:",
+"Taille réelle, à côté de": "Real size, next to",
 "Telle quelle": "As is",
+"Temps restant": "Time left",
 "Température buse": "Nozzle temperature",
 "Température buse (°C)": "Nozzle temperature (°C)",
+"Température de buse": "Nozzle temperature",
 "Température plateau": "Bed temperature",
 "Température plateau (°C)": "Bed temperature (°C)",
 "Température refusée en réseau : règle-la depuis l'écran de l'imprimante.": "Temperature refused over the network: set it from the printer's screen.",
@@ -1012,6 +1186,9 @@
 "Terminal copié": "Terminal copied",
 "Terminée": "Finished",
 "Terminée en": "Finished in",
+"Tes clips (facultatifs)": "Your clips (optional)",
+"Tes réglages actuels": "Your current settings",
+"Tes réglages actuels sont les seuls qui passent.": "Your current settings are the only ones that work.",
 "Test CANVAS 4 couleurs (mode Économie)": "4-colour CANVAS test (Economy mode)",
 "Test de l'atelier": "Workshop test",
 "Test en cours…": "Testing…",
@@ -1027,7 +1204,11 @@
 "Tient sur le plateau": "Fits on the plate",
 "Timelapse (une photo par couche, vidéo dans la Galerie)": "Timelapse (one photo per layer, video in the Gallery)",
 "Timelapse de l'imprimante": "Printer's timelapse",
+"Titre YouTube": "YouTube title",
+"Titre, au début": "Title, at the start",
+"Ton chaud": "Warmth",
 "Ton choix": "Your choice",
+"Touche deux points du modèle : la distance entre eux s'affiche en mm (réelle, même si la pièce pivote). Un nouveau clic recommence.": "Touch two points on the model: the distance between them is shown in mm (real, even if the part turns). A new click starts over.",
 "Touche pour démarrer : plein écran, écran qui reste allumé, son des alertes.": "Tap to start: full screen, screen kept on, alert sounds.",
 "Touche une pièce pour la choisir (sa taille se règle à côté), glisse-la pour la déplacer.": "Touch a piece to pick it (its size is set beside the view), drag it to move it.",
 "Tour": "Tower",
@@ -1046,27 +1227,34 @@
 "Toutes": "All",
 "Toutes les faces du dessus": "All top faces",
 "Toutes les parois": "All walls",
+"Toutes les pièces": "All pieces",
 "Tranchage": "Slicing",
+"Tranchage IA": "AI slicing",
+"Tranchage IA en cours": "AI slicing in progress",
 "Tranchage de chaque variante (≈ 10 s chacune)…": "Slicing each variant (≈ 10 s each)…",
 "Tranchage en cours…": "Slicing…",
 "Tranchage impossible": "Slicing failed",
 "Trancher": "Slice",
 "Trancher et imprimer": "Slice and print",
 "Trancher pour la CC2": "Slice for the CC2",
+"Trancher toutes les pièces": "Slice all the pieces",
 "Triangles": "Triangles",
 "Trier": "Sort",
 "Trier :": "Sort:",
 "Trois tutos animés pour prendre en main l'atelier.": "Three animated tutorials to get you started with the workshop.",
 "Trop de redirections.": "Too many redirects.",
+"Trou aimant": "Magnet hole",
 "Trou pour l'accrocher": "Hanging hole",
 "Trous ou lignes maigres": "Holes or thin lines",
 "Trous pour aimants 6 × 2 mm": "6 × 2 mm magnet holes",
 "Tu peux installer l'atelier comme une appli : bouton orange en haut.": "You can install the workshop as an app: orange button at the top.",
+"Tu peux installer l'atelier comme une appli : bouton « Installer l'appli » en haut.": "You can install the workshop as an app: “Install the app” button at the top.",
 "Turbo": "Turbo",
 "Type de pièce": "Part type",
 "Téléchargement impossible :": "Download failed:",
 "Téléchargement…": "Downloading…",
 "Télécharger": "Download",
+"Télécharger cette pièce seule": "Download this piece alone",
 "Télécharger la vidéo": "Download the video",
 "Téléphone": "Phone",
 "Un doigt : peindre · deux doigts : tourner et zoomer": "One finger: paint · two fingers: rotate and zoom",
@@ -1083,6 +1271,7 @@
 "Une seule couleur : la bobine du CANVAS est choisie, son filament est réglé.": "A single colour: the CANVAS spool is chosen, its filament is set.",
 "Une seule couleur. Choisis le filament.": "A single colour. Pick the filament.",
 "Une seule paroi sur le dessus (dessus plus net)": "Only one wall on top surfaces (cleaner top)",
+"Utiliser": "Use",
 "Valeur = la bande lue sous la tour (résultat du tranchage) : reporte-la dans Réglages avancés → Pressure advance.": "Value = the band read under the tower (slicing result): enter it in Advanced settings → Pressure advance.",
 "Valeur de chaque bande (hauteur mesurée depuis le plateau)": "Value of each band (height measured from the plate)",
 "Ventilateur de la carte mère en défaut": "Mainboard fan faulty",
@@ -1098,14 +1287,21 @@
 "Vis, écrou, rondelle, entretoise": "Screw, nut, washer, spacer",
 "Vitesse": "Speed",
 "Vitesse changée": "Speed changed",
+"Voir et corriger le stock": "See and correct the stock",
+"Voir l'aperçu": "See the preview",
+"Voir l'intérieur": "Look inside",
+"Voir l'objet en situation : lumière, couleurs, taille réelle, ta photo": "See the object in place: light, colours, real size, your photo",
 "Voir la fiche de la pièce": "See the part sheet",
 "Voir le tranchage": "See the slicing",
 "Voir le tranchage couche par couche": "See the slicing layer by layer",
 "Voir les défauts": "Show the defects",
 "Voir les limites": "See the limitations",
+"Voix": "Voice",
+"Voix off": "Voice-over",
 "Volume fermé et vérifié, prêt à trancher": "Closed, checked volume, ready to slice",
 "Vu de dessus, devant l'imprimante. Gris : la pièce. Orange : là où étaient les supports.": "Seen from above, standing in front of the printer. Grey: the part. Orange: where the supports were.",
 "Vue 3D": "3D view",
+"Vue 3D du modèle": "3D view of the model",
 "Vérification du plateau à la caméra…": "Checking the plate with the camera…",
 "Vérifications de l'imprimante avant de démarrer": "Printer checks before starting",
 "Vérifie dans l'onglet": "Check in the",
@@ -1129,7 +1325,9 @@
 "WebGL est désactivé dans ce navigateur.": "WebGL is disabled in this browser.",
 "WebGL est désactivé dans ce navigateur. Tout le reste fonctionne.": "WebGL is disabled in this browser. Everything else works.",
 "Workflow ComfyUI": "ComfyUI workflow",
+"Workflow guidé": "Guided workflow",
 "Workflow guidé :": "Guided workflow:",
+"Zones où ne pas couper (hauteurs en mm, séparées par des virgules)": "Where not to cut (heights in mm, comma-separated)",
 "Zones peintes effacées": "Painted areas cleared",
 "[comfyui] url": "[comfyui] url",
 "a cette couleur : la plus proche est proposée.": "has this colour: the closest is suggested.",
@@ -1141,6 +1339,7 @@
 "alésage plus grand que la roue": "bore larger than the gear",
 "analyse des couleurs impossible:": "colour analysis failed:",
 "angle entre -90 et 90°": "angle between -90 and 90°",
+"angles nets.": "sharp corners.",
 "aperçu impossible:": "preview failed:",
 "arrière : essuyage": "back: wiping",
 "arrêt sur erreur. Regarde l'écran de l'imprimante.": "stopped on an error. Look at the printer's screen.",
@@ -1154,8 +1353,11 @@
 "au centre": "in the centre",
 "au milieu": "in the middle",
 "au moins une pièce est nécessaire": "at least one part is needed",
+"au repos": "idle",
 "au total": "in total",
 "aucune bobine chargée dans le CANVAS": "no spool loaded in the CANVAS",
+"aucune des coupes préférées ne laisse toutes les pièces sur le plateau": "none of the preferred cuts leaves every piece on the plate",
+"aucune pente douce, hauteur inchangée.": "no gentle slope, height unchanged.",
 "aucune pièce n'a pu être tranchée :": "no piece could be sliced:",
 "automatique": "automatic",
 "avant": "front",
@@ -1180,7 +1382,12 @@
 "code d'accès": "access code",
 "compartiments trop petits : moins de cases ou un bac plus grand": "compartments too small: fewer cells or a bigger bin",
 "compartiments trop petits : moins de cases ou une boîte plus grande": "compartments too small: fewer cells or a bigger box",
+"consigne atteinte": "target reached",
+"contour trouvé": "outline found",
+"contour trouvé (rouge, trous en bleu) :": "outline found (red, holes in blue):",
+"corrections de ton dernier bilan reprises": "corrections from your last report applied",
 "couche": "layer",
+"couches": "layers",
 "couleur(s)": "colour(s)",
 "couleurs du maillage": "mesh colours",
 "dans": "in",
@@ -1195,14 +1402,19 @@
 "déjà tranché": "already sliced",
 "déjà tranché: envoie-le directement": "already sliced: send it directly",
 "détaillé": "detailed",
+"elle aligne les pièces": "it aligns the pieces",
+"elle repose sur plus de surface et tient mieux.": "it rests on more surface and holds better.",
+"elles alignent les pièces": "they align the pieces",
 "en cours": "in progress",
 "en haut, ou menu": "button at the top, or menu",
+"ensemble, sur le même plateau": "together, on the same plate",
 "envoyé à l'imprimante": "sent to the printer",
 "erreur": "error",
 "est posée sur sa face plane pour tenir sur le plateau.": "is laid on its flat face to fit on the plate.",
 "et coche": "and tick",
 "et le": "and the",
 "ex. 12,5 ou 10 ; 25": "e.g. 12.5 or 10 ; 25",
+"ex. 150-190, 230-260 (visage, mains)": "e.g. 150-190, 230-260 (face, hands)",
 "ex. Ab3dEf": "e.g. Ab3dEf",
 "ex. Noël": "e.g. Noël",
 "ex. couleurs à revoir, sinon très bien": "e.g. colours to check, otherwise very good",
@@ -1226,11 +1438,14 @@
 "hors de": "outside",
 "hors du modèle (": "outside the model (",
 "il ne reste rien du modèle : la forme ne le touche pas, ou l'enlève en entier": "nothing is left of the model: the shape misses it, or removes all of it",
+"il y a moins de surfaces à soutenir.": "there are fewer areas to support.",
 "image trop sombre : allume la lumière de la chambre": "image too dark: turn on the chamber light",
 "impression lancée hors de l'atelier : pas de G-code à lire": "print started outside the workshop: no G-code to read",
 "imprimante injoignable": "printer unreachable",
+"indique la hauteur finale voulue": "enter the wanted final height",
 "interrompue avant d'atteindre ComfyUI : relance-la": "interrupted before reaching ComfyUI: start it again",
 "jeu entre 0 et 0,6 mm": "clearance between 0 and 0.6 mm",
+"l'IA regarde le modèle et choisit les coupes… (environ une minute)": "the AI is looking at the model and choosing the cuts… (about a minute)",
 "l'enveloppe du modèle est trop trouée pour retrouver son volume : régénère-le (autre graine) ou prends un autre modèle": "the model's shell has too many holes to recover its volume: regenerate it (another seed) or pick another model",
 "l'imprimante imprime déjà : ajoute ce fichier à la file d'attente": "the printer is already printing: add this file to the queue",
 "l'imprimante n'a pas confirmé le lancement : regarde son écran": "the printer didn't confirm the start: look at its screen",
@@ -1240,8 +1455,11 @@
 "la forme ne touche pas le modèle : rapproche-la (décalages en mm depuis son centre)": "the shape does not touch the model: move it closer (offsets in mm from its centre)",
 "la pièce (": "the part (",
 "lancé ?": "running?",
+"lancée maintenant": "started now",
 "le CANVAS gère 4 filaments au maximum": "the CANVAS handles 4 filaments at most",
+"le CLI vibe est introuvable": "the vibe CLI cannot be found",
 "le code d'accès doit faire 4 à 12 chiffres": "the access code must be 4 to 12 digits",
+"le fichier montre les pièces posées à plat, pas leur place finale": "the file shows the pieces laid flat, not their final place",
 "le maillage n'est pas un volume fermé : impossible de le découper proprement": "the mesh isn't a closed volume: it can't be cut cleanly",
 "le modèle (": "the model (",
 "le modèle déborderait sur le coin avant droit du plateau, où la CC2 n'imprime pas : réduis la taille ou le nombre d'exemplaires": "the model would spill onto the plate's front right corner, where the CC2 doesn't print: reduce the size or the number of copies",
@@ -1256,6 +1474,7 @@
 "libre ?": "free?",
 "lumière": "light",
 "maillage non fermé : répare le modèle d'abord (bouton « Réparer »)": "open mesh: repair the model first (“Repair” button)",
+"matières incompatibles dans la même impression : leurs températures de buse ne se recouvrent pas (la tête se boucherait). Garde une seule famille, par exemple tout en PLA.": "incompatible materials in the same print: their nozzle temperatures do not overlap (the head would clog). Keep a single family, for example all PLA.",
 "mm d'épaisseur": "mm thick",
 "mm de haut": "mm high",
 "mm de haut au lieu de": "mm high instead of",
@@ -1278,9 +1497,11 @@
 "mode safe actif": "safe mode on",
 "models/, config.toml et l'historique git partent sur un disque USB branché (dossier « atelier-cc2 », anciennes copies dans « anciens/ ») ou vers une machine distante. Essaie maintenant, ou laisse faire toutes les heures.": "models/, config.toml and the git history go to a plugged USB disk (folder \"atelier-cc2\", old copies in \"anciens/\") or to a remote machine. Try it now, or let it run hourly.",
 "modèle introuvable:": "model not found:",
+"modèle sans couleur, la bobine déjà engagée est gardée.": "model without colour, the spool already engaged is kept.",
 "modèle téléchargé corrompu (empreinte différente) : réessaie": "downloaded model corrupted (checksum mismatch): try again",
 "moins de changements et de purge": "fewer changes and less purge",
 "n'est pas chargée dans le CANVAS": "isn't loaded in the CANVAS",
+"ne lance pas": "do not print",
 "nom invalide (pas de / \\ : * ? \" < > |, 120 caractères au plus)": "invalid name (no / \\ : * ? \" < > |, 120 characters at most)",
 "nombre d'exemplaires entre 1 et 50": "number of copies between 1 and 50",
 "non reconnu": "unrecognised",
@@ -1291,18 +1512,26 @@
 "par pièce": "per part",
 "partie(s) séparée(s) ne reposent sur rien : elles tomberaient.": "separate part(s) rest on nothing: they would fall.",
 "pas assez de place entre les traits pour ce texte : raccourcis-le ou donne une taille": "not enough room between the strokes for this text: shorten it or give a size",
+"pas de liste « choix » dans la réponse": "no “choix” list in the reply",
 "pas de place pour écrire ce texte d'un seul trait dans ce dessin : essaie l'écriture manuscrite": "no room to write this text in a single stroke in this drawing: try handwritten lettering",
 "pas de profil machine pour une buse de": "no machine profile for a nozzle of",
 "pas de vignette": "no thumbnail",
+"pas de voix.": "no voice.",
 "pas encore de photo du plateau vide": "no photo of the empty plate yet",
 "pause demandée par l'imprimante (code": "pause requested by the printer (code",
+"perce un trou de 6 mm pour un aimant en haut": "drill a 6 mm hole for a magnet at the top",
+"petite pièce arrondie : couches de 0,12 mm": "small rounded part: 0.12 mm layers",
 "petite(s) imprimée(s) avec les chevilles)": "small one(s) printed with the dowels)",
 "petite(s) tache(s) de couleur fondue(s) dans la couleur voisine : autant de changements et de purges en moins (« Simplifier les couleurs »).": "small colour patch(es) merged into the neighbouring colour: that many fewer changes and purges (“Simplify colours”).",
+"photo jointe": "photo attached",
+"pièce analysée": "part analysed",
 "pièce impossible à construire avec ces cotes": "part can't be built with these dimensions",
 "pièce inconnue «": "unknown part “",
+"pièce retournée": "part turned over",
 "pièces": "pieces",
 "pièces les unes après les autres": "pieces one after the other",
 "plateau inconnu «": "unknown plate “",
+"plateau sous 35 °C, puis plie doucement la plaque": "plate below 35 °C, then gently flex the sheet",
 "plateau vide et propre": "empty, clean plate",
 "plateau à": "plate at",
 "plus de nouvelles depuis 1 min. Vérifie le Wi-Fi et l'alimentation.": "no news for 1 min. Check the Wi-Fi and the power.",
@@ -1311,6 +1540,7 @@
 "police inconnue «": "unknown font “",
 "position hors de la file": "position outside the queue",
 "positions impossibles à calculer :": "positions could not be computed:",
+"pour les plans de coupe": "for the cut faces",
 "pour piloter l'imprimante.": "to control the printer.",
 "prix entre 0 et 500 €/kg": "price between 0 and 500 €/kg",
 "profils Elegoo introuvables dans": "Elegoo profiles not found in",
@@ -1326,8 +1556,11 @@
 "retouche possible pour les modèles GLB, OBJ et PLY colorés": "touch-up available for coloured GLB, OBJ and PLY models",
 "revoir le modèle": "rework the model",
 "rien d'épais à reconstruire : le modèle n'est fait que de surfaces sans volume": "nothing thick to rebuild: the model is made only of surfaces without volume",
+"rien à signaler": "nothing to report",
 "réglage inconnu «": "unknown setting “",
 "réparation possible pour GLB, OBJ, PLY et STL": "repair available for GLB, OBJ, PLY and STL",
+"réponse sans JSON lisible": "reply without readable JSON",
+"réponse sans réglage utilisable": "answer without any usable setting",
 "réseau local": "local network",
 "réussie": "successful",
 "selon l'usage": "according to use",
@@ -1335,6 +1568,7 @@
 "sensibilité entre 0,5 et 2": "sensitivity between 0.5 and 2",
 "seul un fichier tranché (G-code) peut aller dans la file": "only a sliced file (G-code) can go in the queue",
 "seulement pour un G-code": "only for a G-code",
+"seulement si des supports sont ajoutés": "only if supports are added",
 "sommet en double soudé": "duplicate vertex welded",
 "sommets en double soudés": "duplicate vertices welded",
 "son modèle a été supprimé": "its model was deleted",
@@ -1347,10 +1581,13 @@
 "taille inconnue «": "unknown size “",
 "telle quelle": "as is",
 "temps restant": "time left",
+"températures du profil Elegoo donc optimales": "Elegoo profile temperatures, so optimal",
 "terminée": "finished",
 "terminée en": "finished in",
 "timeout après": "timeout after",
+"tout est bon": "all good",
 "tout va bien": "all good",
+"tranchage de toutes les pièces… (peut durer plusieurs minutes)": "slicing all the pieces… (can take several minutes)",
 "tranche d'abord": "slice first",
 "tranché ailleurs": "sliced elsewhere",
 "trop grand pour le plateau (": "too large for the plate (",
@@ -1359,6 +1596,7 @@
 "trous rebouchés": "holes filled",
 "tâche inconnue": "unknown task",
 "un G-code est déjà tranché : choisis des modèles": "a G-code is already sliced: pick models",
+"un tranchage IA est déjà en cours : attends qu'il finisse": "an AI slicing is already running: wait until it finishes",
 "une comparaison est déjà en cours": "a comparison is already running",
 "une impression en pause : si le bouton de l'atelier ne répond pas, reprends depuis l'écran.": "a paused print: if the workshop's button doesn't respond, resume from the screen.",
 "une partie flotterait sans support": "a part would float without support",
@@ -1373,6 +1611,7 @@
 "vérifications": "checks",
 "workflow refusé (": "workflow refused (",
 "workflow terminé mais aucun fichier en sortie (vérifie le nœud SaveGLB / SaveImage)": "workflow finished but no output file (check the SaveGLB / SaveImage node)",
+"« Ajouter à la file d'attente » est sous chaque tranchage": "“Add to the queue” is under every slicing result",
 "« Faire confiance à ce certificat pour identifier des sites Web »": "“Trust this certificate for identifying websites”",
 "« LAN Only »": "“LAN Only”",
 "« Lancer » envoie le fichier à la CC2 et démarre l'impression.": "« Start » sends the file to the CC2 and starts the print.",
@@ -1381,6 +1620,7 @@
 "°C) : la pièce se décolle alors presque seule. Sinon, retire la plaque et plie-la doucement.": "°C): the part then comes off almost by itself. Otherwise, remove the plate and flex it gently.",
 "°C, la pièce se décolle presque seule. Sinon, retire la plaque et plie-la doucement.": "°C, the part comes off almost by itself. Otherwise, remove the plate and flex it gently.",
 "· conversions, pièces découpées": "· conversions, cut parts",
+"· tout est bon": "· all good",
 "» (qualite, equilibre, economie, sans_purge)": "” (qualite, equilibre, economie, sans_purge)",
 "» existe déjà": "” already exists",
 "» inconnu": "” unknown",
@@ -1389,10 +1629,13 @@
 "À l'arrière": "At the back",
 "À l'arrêt": "At rest",
 "À l'envers": "Upside down",
+"À la fin": "At the end",
 "À la goulotte (purge)": "At the chute (purging)",
 "À quoi sert la pièce ?": "What is the part for?",
 "À régler sur l'écran de la CC2": "To set on the CC2's screen",
+"À surveiller :": "Keep an eye on:",
 "Ébavure au cutter. La prochaine fois : couture cachée à l'arrière.": "Deburr with a cutter. Next time: seam hidden at the back.",
+"Écarter les pièces": "Pull the pieces apart",
 "Échec de la mise en origine de l'axe Z": "Z-axis homing failed",
 "Échec du nivellement du plateau": "Bed levelling failed",
 "Échelle %": "Scale %",
@@ -1402,9 +1645,13 @@
 "Éclair (le plus léger, décoratif)": "Lightning (the lightest, decorative)",
 "Économie": "Economy",
 "Écoulé": "Elapsed",
+"Écran tablette": "Tablet screen",
+"Écrire avec l'IA": "Write with AI",
 "Écris le texte à ajouter": "Write the text to add",
 "Écriture": "Lettering",
 "Écrou": "Nut",
+"Éditer": "Edit",
+"Éditeur": "Editor",
 "Épaisseur": "Thickness",
 "Épaisseur claire": "Light thickness",
 "Épaisseur de l'appareil (coque comprise)": "Device thickness (case included)",
@@ -1414,6 +1661,9 @@
 "Épaisseur du fond": "Bottom thickness",
 "Épaisseur foncée": "Dark thickness",
 "Équilibré": "Balanced",
+"Étape précédente": "Previous step",
+"Étape suivante": "Next step",
+"Étapes": "Steps",
 "État": "State",
 "État de l'imprimante": "Printer status",
 "Éteindre": "Turn off",
@@ -1425,14 +1675,18 @@
 "Éteins puis rallume ; vérifie que la tête est bien branchée. Sinon, contacte le support Elegoo.": "Switch off and on again; check that the head is properly connected. Otherwise, contact Elegoo support.",
 "Éteins puis rallume. Si ça revient, vérifie le branchement du plateau et contacte le support Elegoo.": "Switch off and on again. If it comes back, check the bed's connection and contact Elegoo support.",
 "Éteins puis rallume. Signalé : parfois déclenchée par une commande de chauffe, corrigée en partie par le firmware 02.00.02.00.": "Switch off and on again. Reported: sometimes triggered by a heating command, partly fixed by firmware 02.00.02.00.",
+"Éteinte": "Off",
 "Étiquette en relief (2 couleurs)": "Raised label (2 colours)",
 "Étoile": "Star",
+"à blanc d'abord, puis avec un point de colle": "dry fit first, then a drop of glue",
+"à charger ou à acheter": "to load or to buy",
 "à droite": "on the right",
 "à faire sur l’écran": "to do on the screen",
 "à gauche": "on the left",
 "à jour": "up to date",
 "à l'arrière": "at the back",
 "à l'avant": "at the front",
+"à regarder": "have a look",
 "échec ComfyUI:": "ComfyUI failure:",
 "éclat isolé retiré": "stray fragment removed",
 "éclats isolés retirés": "stray fragments removed",
@@ -1449,40 +1703,8 @@
 "✓ Corrections appliquées (réglages avancés ouverts ci-dessous).": "✓ Fixes applied (advanced settings open below).",
 "✓ Plateau vide (vérifié à la caméra)": "✓ Plate empty (checked by the camera)",
 "✓ Plateau vide mémorisé : il sera vérifié avant chaque impression.": "✓ Empty plate remembered: it will be checked before each print.",
-"🎯 Workflow guidé": "🎯 Guided workflow",
-"Grand format : hauteur finale, découpe et bilan": "Large format: final height, cutting and summary",
-"Hauteur finale voulue (mm, 20 à 1500)": "Wanted final height (mm, 20 to 1500)",
-"Zones où ne pas couper (hauteurs en mm, séparées par des virgules)": "Where not to cut (heights in mm, comma-separated)",
-"ex. 150-190, 230-260 (visage, mains)": "e.g. 150-190, 230-260 (face, hands)",
-"Voir l'aperçu": "See the preview",
-"Trancher toutes les pièces": "Slice all the pieces",
-"tranchage de toutes les pièces… (peut durer plusieurs minutes)": "slicing all the pieces… (can take several minutes)",
-"Grand format tranché": "Large format sliced",
-"indique la hauteur finale voulue": "enter the wanted final height",
-"Coupes en biais (15°, 30°) si elles passent par une section plus fine": "Slanted cuts (15°, 30°) when they go through a thinner section",
-"Les coupes en biais laissaient une pièce trop grande : coupes alignées gardées.": "The slanted cuts left a piece too big: aligned cuts kept.",
-"Demander son avis à l'IA (elle regarde le modèle et choisit parmi les coupes proposées ; plus long)": "Ask the AI for its opinion (it looks at the model and chooses among the proposed cuts; slower)",
-"l'IA regarde le modèle et choisit les coupes… (environ une minute)": "the AI is looking at the model and choosing the cuts… (about a minute)",
-"Avis de l'IA suivi": "AI opinion followed",
-"Avis de l'IA non suivi": "AI opinion not followed",
-"aucune des coupes préférées ne laisse toutes les pièces sur le plateau": "none of the preferred cuts leaves every piece on the plate",
-"le CLI vibe est introuvable": "the vibe CLI cannot be found",
-"pas de liste « choix » dans la réponse": "no “choix” list in the reply",
-"réponse sans JSON lisible": "reply without readable JSON",
-"Décris la pièce à fabriquer : « une boîte de 100 × 60 mm avec couvercle »…": "Describe the part to make: “a 100 × 60 mm box with a lid”…",
-"Joindre une photo (objet ou dessin posé à plat)": "Attach a photo (a flat object or drawing)",
-"Joindre une photo": "Attach a photo",
-"Photo jointe": "Photo attached",
-"Retirer la photo": "Remove the photo",
-"photo jointe": "photo attached",
-"contour trouvé": "outline found",
-"contour trouvé (rouge, trous en bleu) :": "outline found (red, holes in blue):",
-"Fais-en une pièce : le plus grand côté mesure … mm, épaisseur 3 mm": "Make a part of it: the longest side is … mm, 3 mm thick",
 "✦ Assistant": "✦ Assistant",
-"Demander à l'assistant : créer une pièce, d'après une photo ou une description": "Ask the assistant: make a part from a photo or a description",
-"Aucun modèle choisi : décris une pièce à fabriquer (« un vase de 10 cm », « un crochet mural ») ou touche 📷 pour joindre la photo d'un objet plat posé sur une feuille, puis donne sa taille réelle.": "No model chosen: describe a part to make (“a 10 cm vase”, “a wall hook”) or tap 📷 to attach a photo of a flat object lying on a sheet of paper, then give its real size.",
-"Connexion coupée pendant le travail.": "Connection lost during the work.",
-"L'assistant a peut-être continué sur le serveur : la bibliothèque est rechargée, regarde les nouveaux fichiers.": "The assistant may have carried on on the server: the library was reloaded, look for new files."
+"🎯 Workflow guidé": "🎯 Guided workflow"
 },
 "patterns": [
 [
@@ -1490,8 +1712,20 @@
 "One piece at a time: “{}” and “{}” stand only {} mm apart, and {} are needed: while printing one, the head sweeps over the other, already finished. Move the pieces apart in Move mode, or go back to layer by layer."
 ],
 [
+"{} avec une autre matière : le TPU ne passe pas par le CANVAS et tient mal sur les autres plastiques. Imprime-le seul, en suivant la procédure TPU d'Elegoo (tube PTFE et adaptateur).",
+"{} with another material: TPU does not go through the CANVAS and bonds poorly to other plastics. Print it alone, following Elegoo's TPU procedure (PTFE tube and adapter)."
+],
+[
+"{}pas de place pour la tour d'essuyage à côté de la pièce : tranché sans elle. La CC2 purge dans sa goulotte ; au pire une trace de l'ancienne couleur après un changement.",
+"{}no room for the wipe tower next to the part: sliced without it. The CC2 purges into its chute; at worst a trace of the previous colour after a change."
+],
+[
 "Bobine {} : {} reconnue, il reste environ {} g comme à son retrait. Si c'est une bobine neuve, appuie sur « Je viens de mettre une bobine neuve » dans l'onglet Imprimante.",
 "Spool {}: {} recognised, about {} g left as when it was taken out. If it is a new spool, press “I just put on a new spool” in the Printer tab."
+],
+[
+"Le modèle contient {} objets séparés, éloignés les uns des autres : la découpe les traiterait comme un seul bloc. Sépare-les (un fichier par objet) avant de couper.",
+"The model holds {} separate objects, far from one another: the cut would treat them as a single block. Separate them (one file per object) before cutting."
 ],
 [
 "Pièce par pièce : « {} » fait {} mm de haut, plus que les {} mm que la tête peut survoler en allant à la pièce suivante : imprime-la à part, ou en couche par couche.",
@@ -1550,6 +1784,10 @@
 "⚠ Spool {}: {} needed, about {} left on the spool. Change it or correct its weight (Printer tab)."
 ],
 [
+"Aucune cheville possible sur la coupe {} (section trop fine) : les deux pièces seront à coller sans repère.",
+"No dowel possible on the {} cut (section too thin): the two pieces will be glued without alignment."
+],
+[
 "{}{}Attends que le plateau refroidisse avant de décoller la pièce : je te préviens quand il est sous {} °C.",
 "{}{}Wait for the plate to cool before removing the part: I'll let you know when it is below {} °C."
 ],
@@ -1578,6 +1816,18 @@
 "{}plate at {} °C, the part comes off almost by itself. Otherwise, remove the plate and flex it gently."
 ],
 [
+"{} n'est pas prévu pour « {} » : le plateau resterait froid et la pièce se décollerait. Choisis {}.",
+"{} is not meant for “{}”: the plate would stay cold and the part would come loose. Choose {}."
+],
+[
+"Ces matières demandent des plateaux très différents ({}) : l'une des deux risque de mal tenir.",
+"These materials need very different plate temperatures ({}): one of them may not hold well."
+],
+[
+"{}ce style de supports faisait échouer OrcaSlicer : supports en arbre ordinaires à la place.",
+"{}this support style made OrcaSlicer fail: ordinary tree supports instead."
+],
+[
 "côte à côte, ces modèles font {} mm de large : trop pour le plateau, réduis-en un d'abord",
 "side by side, these models are {} mm wide: too much for the plate, shrink one first"
 ],
@@ -1602,12 +1852,24 @@
 "Added to the queue ({}): it will start from the Printer tab, once the plate is cleared"
 ],
 [
+"{} bobines, purge dans la goulotte, sans poussée forcée (évite l'erreur 1243).",
+"{} spools, purged into the chute, no forced ramming (avoids error 1243)."
+],
+[
 "Le modèle n'était pas un volume fermé : copie réparée « {} », original gardé.",
 "The model wasn't a closed volume: repaired copy “{}”, original kept."
 ],
 [
+"Aucune coupe discrète possible sur l'axe {} : coupe à intervalles réguliers.",
+"No discreet cut possible along axis {}: cutting at even intervals."
+],
+[
 "La couleur {} du modèle n'a pas de bobine proche : il sortira en {} (bobine {}).",
 "The model's colour {} has no close spool: it will come out in {} (spool {})."
+],
+[
+"La coupe {} traverse une zone interdite : aucune autre position ne convient.",
+"The {} cut goes through a forbidden zone: no other position works."
 ],
 [
 "Hauteur de couche variable : environ {} couches de plus, sur les pentes.",
@@ -1620,6 +1882,10 @@
 [
 "Bobine {} ({}) : il reste environ {} g. Prévois une bobine de rechange.",
 "Spool {} ({}): about {} g left. Get a spare spool ready."
+],
+[
+"IA indisponible ({}) : l'atelier règle seul, d'après ses mesures.",
+"AI unavailable ({}): the workshop decides alone, from its measurements."
 ],
 [
 "{} partie(s) séparée(s) ne reposent sur rien : elles tomberaient.",
@@ -1642,12 +1908,20 @@
 "unknown mode “{}” (qualite, equilibre, economie, sans_purge)"
 ],
 [
+"{} est très petite ({}) : imprimée avec les chevilles, à coller.",
+"{} is very small ({}): printed with the dowels, to be glued."
+],
+[
 "⚠ {} couleur sans bobine proche : la plus proche est utilisée.",
 "⚠ {} colour has no close spool: the closest is used."
 ],
 [
 "pas de profil machine pour une buse de {} mm (disponibles: {})",
 "no machine profile for a {} mm nozzle (available: {})"
+],
+[
+"{} cheville(s) ont une paroi de moins de {} mm autour du trou.",
+"{} dowel(s) have a wall thinner than {} mm around the hole."
 ],
 [
 "{} h d'impression et {} j depuis la dernière fois · tous les {}",
@@ -1662,8 +1936,16 @@
 "At rest, except: {} (turn off on the printer's screen)"
 ],
 [
+"Bordure ajoutée : le {} se rétracte et décolle les angles.",
+"Brim added: {} shrinks and lifts the corners."
+],
+[
 "Supprimer {} fichier{} de la bibliothèque ? C'est définitif.",
 "Delete {} file{} from the library? This is permanent."
+],
+[
+"Température de plateau du profil : {} °C s'en écarte trop.",
+"Profile plate temperature: {} °C is too far from it."
 ],
 [
 "{} : l'IA voit peut-être un raté. Jette un œil à la caméra",
@@ -1672,6 +1954,10 @@
 [
 "Hauteur de couche variable : environ {} couches de moins.",
 "Variable layer height: about {} fewer layers."
+],
+[
+"environ {} changements de couleur : couches plus épaisses",
+"about {} colour changes: thicker layers"
 ],
 [
 "qualité '{}' inconnue pour une buse de {} mm. Disponibles: {}",
@@ -1694,6 +1980,10 @@
 "workflow '{}' has no input '{}' in its .map.json"
 ],
 [
+"zone illisible : « {} » (écris de-à en mm, ex. 150-190)",
+"unreadable zone: “{}” (write from-to in mm, e.g. 150-190)"
+],
+[
 "Plateau non vérifié ({}) : regarde-le avant de lancer.",
 "Plate not checked ({}): look at it before starting."
 ],
@@ -1706,8 +1996,20 @@
 "⚠ {} has no close spool: the closest is used."
 ],
 [
+"Température de buse du profil : {} °C sort de {} à {} °C.",
+"Profile nozzle temperature: {} °C is outside {} to {} °C."
+],
+[
+"{} ({}) ne tient pas sur le plateau, même posée à plat.",
+"{} ({}) does not fit on the plate, even laid flat."
+],
+[
 "C'est la même qu'avant ({} restants) ou une neuve ?",
 "Is it the same one as before ({} left) or a new one?"
+],
+[
+"Tranchages d'essai réussis : {} sur {}, G-code relu.",
+"Successful trial slicings: {} of {}, G-code checked."
 ],
 [
 "{} arêtes partagées par trop de faces (en orange)",
@@ -1758,6 +2060,10 @@
 "'{}' produced no image to pass to '{}'"
 ],
 [
+"{} % de pentes douces : couches de 0,16 mm",
+"{}% gentle slopes: 0.16 mm layers"
+],
+[
 "la pièce ({}) ne tient pas sur le plateau",
 "the part ({}) doesn't fit on the plate"
 ],
@@ -1782,8 +2088,20 @@
 "Could not put them together: {}"
 ],
 [
+"hauteur finale entre {} et {} mm (reçu {})",
+"final height between {} and {} mm (got {})"
+],
+[
 "largeur {} × profondeur {} × hauteur {} mm",
 "width {} × depth {} × height {} mm"
+],
+[
+"plan à corriger avant de trancher : {}",
+"plan to fix before slicing: {}"
+],
+[
+"{} ne tient dans aucune des six poses.",
+"{} fits in none of the six positions."
 ],
 [
 "Bobine {} : {}, nouvelle pour l'atelier",
@@ -1830,6 +2148,10 @@
 "{}: the camera no longer gives a picture"
 ],
 [
+"Hors de la plage de la matière — {}",
+"Outside the material's range — {}"
+],
+[
 "L'imprimante répond sur {} (port {}).",
 "The printer answers on {} (port {})."
 ],
@@ -1840,6 +2162,14 @@
 [
 "profils Elegoo introuvables dans {}",
 "Elegoo profiles not found in {}"
+],
+[
+"{} : tranché, il est dans « Prêts »",
+"{}: sliced, it is under “Ready”"
+],
+[
+"{} °C, dans la plage de la matière.",
+"{} °C, within the material's range."
 ],
 [
 "« {} » choisi : clique sur Trancher",
@@ -1854,6 +2184,10 @@
 "Screen thumbnail not generated ({})."
 ],
 [
+"plateau {} °C (première couche) — {}",
+"plate {} °C (first layer) — {}"
+],
+[
 "{} changements de couleur restants",
 "{} colour changes left"
 ],
@@ -1864,6 +2198,10 @@
 [
 "Conseiller : {} points à regarder",
 "Advisor: {} points to check"
+],
+[
+"La pièce sort du volume de {} mm.",
+"The part leaves the {} mm volume."
 ],
 [
 "Modifier le stock de la bobine {}",
@@ -1884,6 +2222,10 @@
 [
 "Conseiller : {} point à regarder",
 "Advisor: {} point to check"
+],
+[
+"Corrigé d'après les mesures : {}",
+"Corrected from the measurements: {}"
 ],
 [
 "du plateau jusqu'à {} mm de haut",
@@ -1914,6 +2256,10 @@
 "face {} outside the model ({} faces)"
 ],
 [
+"le contrôle refuse ce plan : {}",
+"the check refuses this plan: {}"
+],
+[
 "touche la pièce entre {} et {} mm",
 "touches the part between {} and {} mm"
 ],
@@ -1934,8 +2280,16 @@
 "Delete {} from the printer?"
 ],
 [
+"Tranché pour « {} », buse {} mm.",
+"Sliced for “{}”, {} mm nozzle."
+],
+[
 "Téléchargement impossible : {}",
 "Download failed: {}"
+],
+[
+"numéro de coupe illisible : {}",
+"unreadable cut number: {}"
 ],
 [
 "{} impression{} · {} réussie{} · {} · {}",
@@ -1954,6 +2308,10 @@
 "filament profile (PLA: {})"
 ],
 [
+"{} °C dès la première couche.",
+"{} °C from the first layer."
+],
+[
 "(surtout vers {} mm de haut)",
 "(mostly around {} mm high)"
 ],
@@ -1962,8 +2320,16 @@
 "ComfyUI unreachable at {}: {}"
 ],
 [
+"Enregistrer comme version {}",
+"Save as version {}"
+],
+[
 "Neuve ({}) ou déjà entamée ?",
 "New ({}) or already started?"
+],
+[
+"X {} à {}, Y {} à {}, {} mm de haut.",
+"X {} to {}, Y {} to {}, {} mm tall."
 ],
 [
 "opération inconnue « {} » ({})",
@@ -1978,8 +2344,20 @@
 "{}: no mesh to repair"
 ],
 [
+"bobine {} : {} °C (prévu {} à {})",
+"spool {}: {} °C (expected {} to {})"
+],
+[
+"le CLI n'a pas répondu ({})",
+"the CLI did not answer ({})"
+],
+[
 "supports inconnus « {} » ({})",
 "unknown supports “{}” ({})"
+],
+[
+"{} h d'impression ou {} jours",
+"{} h of printing or {} days"
 ],
 [
 "Couche {} / {} · {} mm sur {} mm",
@@ -2000,6 +2378,14 @@
 [
 "Jeu des chevilles : {} mm",
 "Dowel clearance: {} mm"
+],
+[
+"Tranchage impossible : {}",
+"Slicing impossible: {}"
+],
+[
+"Version {} enregistrée : {}",
+"Version {} saved: {}"
 ],
 [
 "choisis de 2 à {} modèles",
@@ -2030,12 +2416,20 @@
 "unknown shape “{}” ({})"
 ],
 [
+"la coupe {} n'existe pas",
+"cut {} does not exist"
+],
+[
 "Nouveau fichier : {} ({})",
 "New file: {} ({})"
 ],
 [
 "Pièce non tranchée — {}",
 "Part not sliced — {}"
+],
+[
+"Pièce retournée ({}) : {}",
+"Part turned over ({}): {}"
 ],
 [
 "restant entre 0 et {} g",
@@ -2054,12 +2448,20 @@
 "{}: {} °C outside {} to {} °C"
 ],
 [
+"Aperçu impossible : {}",
+"Preview impossible: {}"
+],
+[
 "Bobine {} : {}, nouvelle",
 "Spool {}: {}, new"
 ],
 [
 "ComfyUI connecté ({}) {}",
 "ComfyUI connected ({}) {}"
+],
+[
+"Imprimer les {} pièces",
+"Print the {} pieces"
 ],
 [
 "couche {} · maintenant",
@@ -2122,6 +2524,14 @@
 "Cut into {} pieces"
 ],
 [
+"Imprimer la pièce {}",
+"Print piece {}"
+],
+[
+"Imprimer {} cheville{}",
+"Print {} dowel{2}"
+],
+[
 "couche {} · dans {} h {}",
 "layer {} · in {} h {}"
 ],
@@ -2138,6 +2548,10 @@
 "On the plate: {}"
 ],
 [
+"Vue impossible : {}",
+"View impossible: {}"
+],
+[
 "de {} à {} mm de haut",
 "from {} to {} mm high"
 ],
@@ -2148,6 +2562,14 @@
 [
 "{} fichier{} supprimé{}",
 "{} file{} deleted"
+],
+[
+"{} mm, {} mm² posés, {}",
+"{} mm, {} mm² on the plate, {}"
+],
+[
+"⏱ en pratique {} à {}",
+"⏱ in practice {} to {}"
 ],
 [
 "⚠ {} alerte de l'IA",
@@ -2166,6 +2588,10 @@
 "Spool {} filament"
 ],
 [
+"Photo refusée : {}",
+"Photo refused: {}"
+],
+[
 "couche {} / {} · {} mm",
 "layer {} / {} · {} mm"
 ],
@@ -2182,12 +2608,24 @@
 "{} models added"
 ],
 [
+"{} point{} à traiter",
+"{} point{2} to handle"
+],
+[
 "« {} » existe déjà",
 "“{}” already exists"
 ],
 [
+"Au plus {} mm³/s.",
+"At most {} mm³/s."
+],
+[
 "Le site répond {}",
 "The site answers {}"
+],
+[
+"chargé, bobine {}",
+"loaded, spool {}"
 ],
 [
 "environ {} pièces",
@@ -2210,6 +2648,10 @@
 "{}: {} outside {} to {}"
 ],
 [
+"{} h d'impression",
+"{} h of printing"
+],
+[
 "échec ComfyUI: {}",
 "ComfyUI failure: {}"
 ],
@@ -2218,8 +2660,32 @@
 "{} mm brim"
 ],
 [
+"Vu par l'IA : {}",
+"Seen by the AI: {}"
+],
+[
+"fin entre {} et {}",
+"ends between {} and {}"
+],
+[
 ", {} chevilles.",
 ", {} dowels."
+],
+[
+"En cours · {} %",
+"In progress · {}%"
+],
+[
+"Plateau à {} °C",
+"Plate at {} °C"
+],
+[
+"Voir l'étape {}",
+"Show step {}"
+],
+[
+"nombre de {} à {}",
+"number from {} to {}"
 ],
 [
 "Bobine pour {}",
@@ -2230,8 +2696,24 @@
 "A new one ({})"
 ],
 [
+"consigne {} °C",
+"target {} °C"
+],
+[
+"contrôle {} / {}",
+"check {} / {}"
+],
+[
+"{} changements",
+"{} changes"
+],
+[
 "{} libres sur {}",
 "{} free of {}"
+],
+[
+"{} réglage{} fin{}",
+"{} fine setting{2}"
 ],
 [
 "{} sélectionné{}",
@@ -2254,8 +2736,20 @@
 "current: {}"
 ],
 [
+"supports {} %",
+"supports {}%"
+],
+[
+"Étape {} sur {}",
+"Step {} of {}"
+],
+[
 "Bobine {} · {}",
 "Spool {} · {}"
+],
+[
+"Buse à {} °C",
+"Nozzle at {} °C"
 ],
 [
 "Couche {} / {}",
@@ -2322,6 +2816,14 @@
 "Review: {}"
 ],
 [
+"Version {}",
+"Version {}"
+],
+[
+"buse {} °C",
+"nozzle {} °C"
+],
+[
 "dans {} h {}",
 "in {} h {}"
 ],
@@ -2334,8 +2836,24 @@
 "Spool {}"
 ],
 [
+"Couche {}",
+"Layer {}"
+],
+[
+"couche {}",
+"layer {}"
+],
+[
+"{} : fait",
+"{}: done"
+],
+[
 "{} pièces",
 "{} pieces"
+],
+[
+"{} · fin {}",
+"{} · ends {}"
 ],
 [
 "Pièce {}",
@@ -2344,6 +2862,14 @@
 [
 "Posée {}",
 "Laid {}"
+],
+[
+"reste {}",
+"{} left"
+],
+[
+"{} jours",
+"{} days"
 ],
 [
 "IA : {}",
@@ -2364,78 +2890,6 @@
 [
 "IA: {}",
 "AI: {}"
-],
-[
-"Aucune coupe discrète possible sur l'axe {} : coupe à intervalles réguliers.",
-"No discreet cut possible along axis {}: cutting at even intervals."
-],
-[
-"{} cheville(s) ont une paroi de moins de {} mm autour du trou.",
-"{} dowel(s) have a wall thinner than {} mm around the hole."
-],
-[
-"{} ({}) ne tient pas sur le plateau, même posée à plat.",
-"{} ({}) does not fit on the plate, even laid flat."
-],
-[
-"{} est très petite ({}) : imprimée avec les chevilles, à coller.",
-"{} is very small ({}): printed with the dowels, to be glued."
-],
-[
-"{} ne tient dans aucune des six poses.",
-"{} fits in none of the six positions."
-],
-[
-"hauteur finale entre {} et {} mm (reçu {})",
-"final height between {} and {} mm (got {})"
-],
-[
-"plan à corriger avant de trancher : {}",
-"plan to fix before slicing: {}"
-],
-[
-"zone illisible : « {} » (écris de-à en mm, ex. 150-190)",
-"unreadable zone: “{}” (write from-to in mm, e.g. 150-190)"
-],
-[
-"Aperçu impossible : {}",
-"Preview impossible: {}"
-],
-[
-"Tranchage impossible : {}",
-"Slicing impossible: {}"
-],
-[
-"La coupe {} traverse une zone interdite : aucune autre position ne convient.",
-"The {} cut goes through a forbidden zone: no other position works."
-],
-[
-"Aucune cheville possible sur la coupe {} (section trop fine) : les deux pièces seront à coller sans repère.",
-"No dowel possible on the {} cut (section too thin): the two pieces will be glued without alignment."
-],
-[
-"le contrôle refuse ce plan : {}",
-"the check refuses this plan: {}"
-],
-[
-"la coupe {} n'existe pas",
-"cut {} does not exist"
-],
-[
-"numéro de coupe illisible : {}",
-"unreadable cut number: {}"
-],
-[
-"le CLI n'a pas répondu ({})",
-"the CLI did not answer ({})"
-],
-[
-"Le modèle contient {} objets séparés, éloignés les uns des autres : la découpe les traiterait comme un seul bloc. Sépare-les (un fichier par objet) avant de couper.",
-"The model holds {} separate objects, far from one another: the cut would treat them as a single block. Separate them (one file per object) before cutting."
-],
-[
-"Photo refusée : {}",
-"Photo refused: {}"
 ],
 [
 "{} : {}",

@@ -15,7 +15,7 @@
       const c = pv.querySelector('[data-card="' + CSS.escape(id) + '"]'); if (c) cols[i].appendChild(c);
     }));
   } catch (e) {}
-  const save = () => localStorage.setItem(KEY, JSON.stringify(cols.map(c => cardsOf(c).map(x => x.dataset.card))));
+  const save = () => { reset.hidden = false; localStorage.setItem(KEY, JSON.stringify(cols.map(c => cardsOf(c).map(x => x.dataset.card)))); };
   const clear = () => pv.querySelectorAll('.drop-target').forEach(x => x.classList.remove('drop-target'));
 
   let drag = null;
@@ -46,5 +46,6 @@
   reset.className = 'btn ghost'; reset.textContent = '↺ Cartes'; reset.title = 'Remettre les cartes en place';
   reset.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:5;opacity:.55;font-size:12px';
   reset.onclick = () => { localStorage.removeItem(KEY); location.reload(); };
+  reset.hidden = !localStorage.getItem(KEY);   // only once something was moved
   pv.appendChild(reset);
 })();

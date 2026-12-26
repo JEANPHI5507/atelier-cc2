@@ -19,6 +19,7 @@ function beep(level) {
 }
 function startAlerts() {
   const es = new EventSource('/lab/api/events/stream');
+  es.onerror = () => { if (es.readyState === 2) setTimeout(startAlerts, 5000); };   // closed for good (the workshop restarted): open it again
   es.addEventListener('ligne', m => termPush(JSON.parse(m.data)));
   es.addEventListener('alerte', m => {
     const e = JSON.parse(m.data);
