@@ -269,6 +269,34 @@ def test_phone_layout(browser, site):
     ctx.close()
 
 
+@pytest.mark.parametrize("width", [375, 700, 820])
+def test_phone_finished_print_message_leaves_the_button_free(browser, site, width):
+    """The « Faire le bilan » message stays until it is answered: it must not sit on « Préparer l'impression »."""
+    ctx = browser.new_context(
+        locale="fr-FR", viewport={"width": width, "height": 812}, is_mobile=True, has_touch=True
+    )
+    # the workshop's event stream replaced by one finished print, whenever the test asks for it
+    ctx.add_init_script(
+        "window.EventSource = class { constructor() { this.on = {}; window.fakeEvents = this; }"
+        " addEventListener(k, f) { this.on[k] = f; } close() {} };"
+    )
+    pg = ctx.new_page()
+    pg.goto(site["base"] + "/lab/")
+    pg.click("#t-lab")
+    pg.click("#files .file[data-n='cube.stl']")
+    pg.wait_for_function("document.getElementById('lab').dataset.m === 'view'")
+    done = {"level": "ok", "kind": "done", "title": "Impression terminée", "bilan": "x"}
+    pg.evaluate("e => window.fakeEvents.on.alerte({data: JSON.stringify(e)})", done)
+    message = pg.locator("#toasts .toast").last
+    message.wait_for()
+    a, b = message.bounding_box(), pg.locator("#mnext").bounding_box()
+    assert a["y"] >= 0 and a["y"] + a["height"] <= b["y"]
+    pg.click("#mnext", timeout=3000)
+    assert pg.evaluate("document.getElementById('lab').dataset.m") == "prep"
+    assert message.is_visible()  # still there to answer
+    ctx.close()
+
+
 def test_finished_print_lands_in_gallery(page, site):
     for _ in range(60):  # the simulator prints in ~12 s
         if any(e["issue"] != "en cours" for e in api(site, "/lab/api/galerie")):
