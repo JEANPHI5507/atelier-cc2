@@ -220,6 +220,8 @@ dialog#fab { width: min(1240px, calc(100vw - 32px)); height: min(840px, calc(100
   .dock { left: 8px; right: 8px; bottom: 8px; } .stage:has(.mnext:not([hidden])) .dock { bottom: 70px; } .stage:has(.mnext:not([hidden])) :is(.layerbar, .chips) { bottom: auto; }
   .mnext { left: 12px; right: 12px; top: auto; bottom: 12px; min-height: 50px; justify-content: center; } #chat-sec { max-height: 55vh; }
   .stage:has(.layerbar:not([hidden])) #chat-sec { display: none; }
+  /* a finished print's message stays until it is answered: above « Préparer l'impression », not on it */
+  body[data-tab="lab"]:has(#lab[data-m="view"] .mnext:not([hidden])) .toasts { bottom: calc(var(--tabbar) + 72px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 600px) {
   header .btn { width: 44px; } header [data-cap]::after { font-weight: 550; } #printer-txt { max-width: 38vw; } .live-left, .live-sp { display: none; } #live { padding-right: 14px; }

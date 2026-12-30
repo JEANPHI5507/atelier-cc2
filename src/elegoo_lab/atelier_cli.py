@@ -17,7 +17,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import typer
 
@@ -200,7 +200,7 @@ async def _start(name: str, bobine: str | None, essai: bool) -> None:
                 raise typer.BadParameter(f"la bobine {m['tray_id']} n'est pas chargée dans le CANVAS")
         typer.echo(f"fichier : {name}")
         for m in smap:
-            tool = next((t for t in pl["tools"] if t["t"] == m["t"]), {})
+            tool: dict[str, Any] = next((t for t in pl["tools"] if t["t"] == m["t"]), {})
             tr = trays.get(m["tray_id"], {})
             typer.echo(
                 f"  T{m['t']} {tool.get('colour', '?')} ({tool.get('m', '?')} m)  →  bobine {m['tray_id']} "
@@ -215,7 +215,7 @@ async def _start(name: str, bobine: str | None, essai: bool) -> None:
         await p.upload_file(path, remote_name=remote)
         typer.echo(f"✔ envoyé : {remote}")
         payload = launch.params(remote, {}, smap, canvas_id=pl["canvas_id"])
-        await p._cc2_request(1020, payload, timeout=30)
+        await cast("Any", p)._cc2_request(1020, payload, timeout=30)
         typer.echo("✔ impression lancée")
     finally:
         await p.close()

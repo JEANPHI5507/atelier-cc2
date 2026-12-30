@@ -121,7 +121,7 @@ def _closest(colour: str, cands: list[dict[str, Any]]) -> dict[str, Any] | None:
     i, *rest = np.argsort(de)
     if de[i] > OWN_DE or (rest and de[rest[0]] < OWN_RATIO * de[i]):
         return None
-    return cands[i]
+    return cands[int(i)]
 
 
 def filament_for(tray: dict[str, Any]) -> str:

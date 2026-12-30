@@ -572,10 +572,13 @@ def lithophane(
 
     g = (
         np.asarray(
-            Image.fromarray((g * 255).astype(np.uint8)).resize((nx, ny), Image.LANCZOS), float
+            Image.fromarray((g * 255).astype(np.uint8)).resize(
+                (nx, ny), Image.Resampling.LANCZOS
+            ),
+            np.float64,
         )
         / 255
-    )  # type: ignore[type-var,attr-defined,operator]
+    )
     hgt = epaisseur_min + (1 - g[::-1]) * (epaisseur_max - epaisseur_min)
     xs, ys = np.arange(nx) * step, np.arange(ny) * step
     x, y = np.meshgrid(xs, ys)

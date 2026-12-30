@@ -30,6 +30,7 @@ Les versions suivent la [Semantic Versioning](https://semver.org/) : `MAJOR.MINO
 - Un fichier de suivi abîmé (stock, bibliothèque, file, entretien) est mis de côté au lieu d'être écrasé ; vignettes et modèles sont écrits en une fois.
 - Service : relance automatique si l'atelier se fige, essais de plus en plus espacés si le port est pris, avec un message clair.
 - Un problème de l'atelier n'est plus annoncé comme « Imprimante muette », et une erreur du serveur n'affiche plus « Prête ».
+- Sur téléphone, le message de fin d'impression (« Faire le bilan ») ne recouvre plus le bouton « Préparer l'impression ».
 
 ### 🐛 Corrigé (tranchage)
 - Plateau laissé froid pour une matière non prévue sur le plateau choisi : refusé, avec les plateaux possibles.
