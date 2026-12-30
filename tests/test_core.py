@@ -180,6 +180,21 @@ def test_paint_codes_roundtrip_and_remap():
     assert colors.paint_states(colors.remap_paint(split, {1: 4})) == {4, 2}
 
 
+def test_a_repeated_paint_code_is_decoded_once(monkeypatch):
+    from elegoo_lab import colors, sante
+
+    walked = []
+    real = colors._walk
+    monkeypatch.setattr(colors, "_walk", lambda c, leaf: walked.append(c) or real(c, leaf))
+    colors.paint_states.cache_clear()
+    colors._remapped.cache_clear()
+    assert [colors.paint_states("8") for _ in range(50)] == [{2}] * 50
+    assert [colors.remap_paint("8", {2: 4}) for _ in range(50)] == ["1C"] * 50
+    assert walked == ["8", "8"]
+    assert colors.remap_paint("8", {2: 1}) == "4"  # another mapping is another answer
+    assert colors.paint_states.cache_clear in sante._clear
+
+
 @pytest.mark.slicing
 def test_coloured_mesh_to_canvas_and_slice(tmp_path):
     import numpy as np

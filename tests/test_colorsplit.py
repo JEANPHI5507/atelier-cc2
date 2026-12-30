@@ -50,3 +50,23 @@ def test_one_colour_is_refused():
     v, f, s = _painted_box(lambda c: 1)
     with pytest.raises(ValueError, match="une seule couleur"):
         colorsplit.split(v, f, s)
+
+
+def test_only_inside_voxels_are_looked_up(monkeypatch):
+    # the colour of a voxel outside the model is never read: searching for it only costs time
+    from scipy import spatial
+
+    asked = []
+
+    class Tree(spatial.cKDTree):
+        def query(self, x, *a, **k):
+            asked.append(len(x))
+            return super().query(x, *a, **k)
+
+    monkeypatch.setattr(spatial, "cKDTree", Tree)
+    v, f, s = _painted_box(lambda c: 1 if c[0] < 15 else 2)
+    _, inside, labels = colorsplit._labels(v, f, s, 1.0, pad=3)
+    assert asked == [inside.sum()]
+    assert inside.sum() < inside.size
+    assert set(np.unique(labels[inside])) == {1, 2}
+    assert not labels[~inside].any()

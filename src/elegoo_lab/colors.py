@@ -19,6 +19,7 @@ state in 2 bits, or ``0b11`` + 4 bits (state - 3) for states >= 3. State 0 =
 from __future__ import annotations
 
 import copy
+import functools
 import itertools
 import json
 import os
@@ -32,7 +33,7 @@ import trimesh
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-from . import colorize, config, mesh, slicer, threemf
+from . import colorize, config, mesh, sante, slicer, threemf
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -95,7 +96,12 @@ def _walk(code: str, leaf: Callable[[int], int]) -> str:
     ]
 
 
-def paint_states(code: str) -> set[int]:
+# A painted model repeats few codes over hundreds of thousands of faces: each is decoded once.
+_CODES = 65_536
+
+
+@functools.lru_cache(maxsize=_CODES)
+def paint_states(code: str) -> frozenset[int]:
     seen: set[int] = set()
 
     def _see(s: int) -> int:
@@ -103,11 +109,21 @@ def paint_states(code: str) -> set[int]:
         return s
 
     _walk(code, _see)
-    return seen
+    return frozenset(seen)  # shared between callers: must not change
+
+
+@functools.lru_cache(maxsize=_CODES)
+def _remapped(code: str, pairs: tuple[tuple[int, int], ...]) -> str:
+    mapping = dict(pairs)
+    return _walk(code, lambda s: mapping.get(s, s))
 
 
 def remap_paint(code: str, mapping: dict[int, int]) -> str:
-    return _walk(code, lambda s: mapping.get(s, s))
+    return _remapped(code, tuple(mapping.items()))
+
+
+sante.a_vider(paint_states.cache_clear)
+sante.a_vider(_remapped.cache_clear)
 
 
 def encode_state(state: int) -> str:
