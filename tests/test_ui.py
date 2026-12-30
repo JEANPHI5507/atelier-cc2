@@ -945,7 +945,7 @@ def test_a_photo_can_be_joined_to_the_assistant(page, tmp_path):
 def test_phone_reaches_the_assistant_with_no_model(browser, site):
     """On a phone the assistant sits in the « Aperçu » column: reachable with nothing selected."""
     ctx = browser.new_context(
-        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+        locale="fr-FR", viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
     )
     pg = ctx.new_page()
     errors = []
