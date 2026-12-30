@@ -99,7 +99,11 @@ def own(tray: dict[str, Any], mine: list[dict[str, Any]] | None = None) -> dict[
         return "SILK" in f"{base} {b.get('profil', '')}".upper()
 
     silk = "SILK" in words
-    pools = [[b for b in cands if is_silk(b)]] if silk else [[b for b in cands if not is_silk(b)], cands]
+    pools = (
+        [[b for b in cands if is_silk(b)]]
+        if silk
+        else [[b for b in cands if not is_silk(b)], cands]
+    )
     b = next((x for x in (_closest(tray["color"], pool) for pool in pools) if x), None)
     if b is None:
         return tray
@@ -116,7 +120,9 @@ def _closest(colour: str, cands: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The spool clearly closest to a printer colour (OWN_DE, OWN_RATIO), or None."""
     if not cands:
         return None
-    lab = colors._to_lab(np.array([colors._rgb(colour)] + [colors._rgb(b["couleur"]) for b in cands]))
+    lab = colors._to_lab(
+        np.array([colors._rgb(colour)] + [colors._rgb(b["couleur"]) for b in cands])
+    )
     de = np.linalg.norm(lab[1:] - lab[0], axis=1)
     i, *rest = np.argsort(de)
     if de[i] > OWN_DE or (rest and de[rest[0]] < OWN_RATIO * de[i]):
@@ -256,7 +262,8 @@ def merged(
 ) -> list[dict[str, Any]]:
     """Model colours (2 % or more) that would vanish if the model were repainted with the spools: their
     closest spool is also the closest of another model colour that sits nearer to it, and the two
-    colours look clearly different (ΔE > DISTINCT_DE). Each entry: the colour, the one keeping the spool, the spool."""
+    colours look clearly different (ΔE > DISTINCT_DE). Each entry: the colour, the one keeping the spool, the spool.
+    """
     big = [c for c in model_colours if c["share"] >= 2]
     if not trays or len(big) < 2:
         return []

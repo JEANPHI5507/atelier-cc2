@@ -24,9 +24,9 @@ from xml.sax.saxutils import quoteattr
 
 import numpy as np
 import trimesh
+from defusedxml import ElementTree as ET
 
 from . import sante
-from defusedxml import ElementTree as ET
 
 if TYPE_CHECKING:
     from collections.abc import Callable

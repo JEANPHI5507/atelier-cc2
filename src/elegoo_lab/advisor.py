@@ -120,9 +120,11 @@ def analyze(
             {"advanced": {"bordure": "exterieure", "largeur_bordure": 6}, "orient": True},
             "Ajouter une bordure et chercher la meilleure face",
             # a rounded foot (scans, generated models): shave it flat on a copy, the original kept
-            [{"label": "Aplatir le pied (copie)", "action": "flatten"}]
-            if path.suffix.lower() in footing.MESH_FORMATS
-            else [],
+            (
+                [{"label": "Aplatir le pied (copie)", "action": "flatten"}]
+                if path.suffix.lower() in footing.MESH_FORMATS
+                else []
+            ),
         )
     elif tall > 4 and size[2] > 40:
         add(

@@ -25,7 +25,9 @@ from . import config, launch, spools
 
 QUEUE = "queue.json"
 
-file_app = typer.Typer(help="File d'attente de l'atelier (models/.queue.json).", invoke_without_command=True)
+file_app = typer.Typer(
+    help="File d'attente de l'atelier (models/.queue.json).", invoke_without_command=True
+)
 
 
 # --- queue -----------------------------------------------------------------------------------
@@ -54,13 +56,17 @@ def find(ref: str, among: list[str] | None = None) -> str:
         return p.name
     if (config.MODELS_DIR / p.name).is_file():
         return p.name
-    names = among if among is not None else sorted(f.name for f in config.MODELS_DIR.glob("*.gcode"))
+    names = (
+        among if among is not None else sorted(f.name for f in config.MODELS_DIR.glob("*.gcode"))
+    )
     hits = [n for n in names if ref.lower() in n.lower()]
     if len(hits) == 1:
         return hits[0]
     if not hits:
         raise typer.BadParameter(f"aucun G-code ne correspond à « {ref} »")
-    raise typer.BadParameter(f"« {ref} » correspond à {len(hits)} fichiers : " + " | ".join(hits[:8]))
+    raise typer.BadParameter(
+        f"« {ref} » correspond à {len(hits)} fichiers : " + " | ".join(hits[:8])
+    )
 
 
 def _show(q: list[str]) -> None:
@@ -68,7 +74,9 @@ def _show(q: list[str]) -> None:
         typer.echo("file d'attente vide")
         return
     for i, f in enumerate(q, 1):
-        cols = launch.gcode_colours(config.MODELS_DIR / f) if (config.MODELS_DIR / f).is_file() else []
+        cols = (
+            launch.gcode_colours(config.MODELS_DIR / f) if (config.MODELS_DIR / f).is_file() else []
+        )
         c = " + ".join(f"T{t['t']} {t['colour']}" for t in cols) or "fichier absent !"
         typer.echo(f"{i:2d}. {f}   [{c}]")
 
@@ -83,7 +91,9 @@ def file_voir(ctx: typer.Context) -> None:
 @file_app.command("ajoute")
 def file_ajoute(
     fichiers: list[str],
-    position: Annotated[int, typer.Option(help="Place dans la file (1 = en tête). 0 = à la fin.")] = 0,
+    position: Annotated[
+        int, typer.Option(help="Place dans la file (1 = en tête). 0 = à la fin.")
+    ] = 0,
 ) -> None:
     """Ajoute des G-code de models/ à la file."""
     q = queue()
@@ -136,7 +146,9 @@ def _slot_map(arg: str | None, tools: list[dict[str, Any]]) -> list[dict[str, in
         t, _, tray = part.rpartition(":")
         if not t:
             if len(tools) > 1:
-                raise typer.BadParameter("fichier à plusieurs couleurs : donne --bobine T:bobine,… (ex. 0:3,1:2)")
+                raise typer.BadParameter(
+                    "fichier à plusieurs couleurs : donne --bobine T:bobine,… (ex. 0:3,1:2)"
+                )
             t = "0"
         out.append({"t": int(t), "tray_id": int(tray)})
     return out
@@ -184,7 +196,9 @@ async def _start(name: str, bobine: str | None, essai: bool) -> None:
                 break
             except Exception as err:  # noqa: BLE001
                 if essai_n == 2:
-                    raise typer.BadParameter("le CANVAS ne répond pas : rien lancé, réessaie dans une minute") from err
+                    raise typer.BadParameter(
+                        "le CANVAS ne répond pas : rien lancé, réessaie dans une minute"
+                    ) from err
         pl = launch.plan(path, canvas)
         trays = {t["tray_id"]: t for t in pl["trays"]}
         smap = _slot_map(bobine, pl["tools"])
@@ -197,7 +211,9 @@ async def _start(name: str, bobine: str | None, essai: bool) -> None:
         loaded = {int(t["tray_id"]) for t in spools.loaded(canvas)}
         for m in smap:
             if m["tray_id"] not in loaded:
-                raise typer.BadParameter(f"la bobine {m['tray_id']} n'est pas chargée dans le CANVAS")
+                raise typer.BadParameter(
+                    f"la bobine {m['tray_id']} n'est pas chargée dans le CANVAS"
+                )
         typer.echo(f"fichier : {name}")
         for m in smap:
             tool: dict[str, Any] = next((t for t in pl["tools"] if t["t"] == m["t"]), {})
@@ -235,7 +251,9 @@ Bobine = Annotated[
     str | None,
     typer.Option(help="Bobine(s) du CANVAS : 3, ou 0:3,1:2 pour un multicolore (outil:bobine)."),
 ]
-Essai = Annotated[bool, typer.Option("--essai", help="Montre ce qui serait lancé, sans rien envoyer.")]
+Essai = Annotated[
+    bool, typer.Option("--essai", help="Montre ce qui serait lancé, sans rien envoyer.")
+]
 
 
 def lancer(fichier: str, bobine: Bobine = None, essai: Essai = False) -> None:

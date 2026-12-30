@@ -1016,7 +1016,9 @@ def cut_preview(
     fs: list[np.ndarray] = []
     cs: list[np.ndarray] = []
     off = first = 0
-    where: list[dict[str, Any]] = []  # the faces of each piece in the view and how far it was pushed
+    where: list[dict[str, Any]] = (
+        []
+    )  # the faces of each piece in the view and how far it was pushed
     for i, p in enumerate(res.pieces):
         shift = (p.vertices.mean(axis=0) - centre) * explode  # explode outwards
         where.append({"first": first, "count": len(p.faces), "shift": shift.tolist()})

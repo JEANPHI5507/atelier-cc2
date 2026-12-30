@@ -344,18 +344,18 @@ def test_no_sideways_scroll_on_tablet_widths(browser, site, width):
     for tab in ("lab", "ui", "gal", "start"):
         pg.click(f"#t-{tab}")
         pg.wait_for_timeout(400)
-        assert pg.evaluate("document.documentElement.scrollWidth") <= width, (
-            f"{tab} déborde à {width} px"
-        )
+        assert (
+            pg.evaluate("document.documentElement.scrollWidth") <= width
+        ), f"{tab} déborde à {width} px"
     ctx.close()
 
 
 def test_interface_files_are_revalidated(site):
     for path in ("/lab/", "/lab/js/app.js", "/lab/css/app.css", "/lab/tableau.html"):
         r = urllib.request.urlopen(site["base"] + path)
-        assert r.headers["Cache-Control"] == "no-cache", (
-            path
-        )  # an update reaches the tablet at once
+        assert (
+            r.headers["Cache-Control"] == "no-cache"
+        ), path  # an update reaches the tablet at once
 
 
 def test_a_turned_part_stays_on_the_plate(page, site):
@@ -462,9 +462,9 @@ def test_slicing_view_on_a_tablet(browser, site, size):
                  sameRow: Math.abs(r('#lv').top - r('.lsteps').top) < 8, right: r('#layerbar').right, stageRight: r('#stage').right }; }"""
     )
     assert bar["range"] > 0.7 * (bar["stage"] - 60), bar  # the slider has its own full row
-    assert not bar["sameRow"] or bar["lv"] <= bar["steps"], (
-        bar
-    )  # the text never runs under the buttons
+    assert (
+        not bar["sameRow"] or bar["lv"] <= bar["steps"]
+    ), bar  # the text never runs under the buttons
     assert bar["right"] <= bar["stageRight"] + 1, bar  # the bar stays inside the 3D view
     assert pg.evaluate("document.documentElement.scrollWidth") <= size[0]
     pg.fill("#layer", "10")
@@ -1259,7 +1259,9 @@ def test_ai_slicing_fills_the_form_and_slices(page, site):
 
 
 def test_ai_slicing_tells_when_the_server_is_older_than_the_page(page, site):
-    page.route("**/tranche-ia", lambda r: r.fulfill(status=405, json={"detail": "Method Not Allowed"}))
+    page.route(
+        "**/tranche-ia", lambda r: r.fulfill(status=405, json={"detail": "Method Not Allowed"})
+    )
     page.click("#files .file[data-n='cube.stl']")
     page.wait_for_selector("#go-ia:not([disabled])")
     page.click("#go-ia")
@@ -1310,7 +1312,9 @@ def test_editor_keeps_a_size_and_drops_an_unsaved_one(page, site):
     )
     assert float(page.input_value("#height")) == 30
     page.click("#fab [data-close]")
-    with page.expect_request("**/prepare-print") as req:  # the window changes the size, nothing else
+    with page.expect_request(
+        "**/prepare-print"
+    ) as req:  # the window changes the size, nothing else
         page.click("#go")
     body = req.value.post_data_json
     assert body["height_mm"] == 30 and body["rotate"][3:6] == pytest.approx([4 / 3, 1, 1], abs=1e-3)
@@ -1329,7 +1333,9 @@ def test_editor_reopens_a_made_part_and_saves_a_new_version(page, site):
     page.wait_for_selector("#ed-longueur", timeout=30000)
     assert page.is_disabled("#ed-save") and page.input_value("#ed-longueur") == "80"
     page.evaluate(SLIDE, ["ed-longueur", 120])
-    page.wait_for_function("document.getElementById('fab-dim').textContent.includes('largeur 120 ')")
+    page.wait_for_function(
+        "document.getElementById('fab-dim').textContent.includes('largeur 120 ')"
+    )
     page.click("[data-fabmode='fab']")  # not saved: the steps are those of the real model
     page.wait_for_selector("#fab-list .fab-row", timeout=30000)
     page.click("[data-fabmode='edit']")

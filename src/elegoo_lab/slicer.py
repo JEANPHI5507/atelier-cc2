@@ -79,7 +79,9 @@ def _flat(name: str) -> dict[str, Any]:
 
 # a per-object raft spreads past its piece and, on a full plate, onto the next one: OrcaSlicer's command line
 # then refuses the whole plate ("gcode path conflicts", -101) where Bambu Studio only warns
-_SLICES = threading.BoundedSemaphore(2)  # OrcaSlicer takes every core and up to a GB: two at once, no more
+_SLICES = threading.BoundedSemaphore(
+    2
+)  # OrcaSlicer takes every core and up to a GB: two at once, no more
 _NOT_PER_OBJECT = {"raft_layers"}
 
 

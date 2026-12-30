@@ -215,9 +215,13 @@ def rest_flat(v: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, bool]:
 
 def plan(extent: np.ndarray, max_mm: float) -> list[tuple[int, int]]:
     """How many pieces along each axis: [(axis, count), ...] for axes that need cutting."""
-    z_max = max_mm + MARGIN_MM - Z_MARGIN_MM  # the side margin (skirt, purge tower) does not apply to the height
+    z_max = (
+        max_mm + MARGIN_MM - Z_MARGIN_MM
+    )  # the side margin (skirt, purge tower) does not apply to the height
     return [
-        (a, math.ceil(e / max_mm)) for a, e in enumerate(extent) if e > (z_max if a == 2 else max_mm)
+        (a, math.ceil(e / max_mm))
+        for a, e in enumerate(extent)
+        if e > (z_max if a == 2 else max_mm)
     ]
 
 

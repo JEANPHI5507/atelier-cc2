@@ -52,7 +52,9 @@ def test_supports_share_from_gcode(tmp_path):
         ";TYPE:Support\nG1 X4 Y1 E3.0\n;TYPE:Support interface\nG1 X5 Y1 E1.0\n"
         ";TYPE:Prime tower\nG1 X6 Y1 E9.0\n"
     )
-    assert abs(printprep.supports_share(g) - 0.5) < 1e-9  # 4 of supports for 8 of part, tower left out
+    assert (
+        abs(printprep.supports_share(g) - 0.5) < 1e-9
+    )  # 4 of supports for 8 of part, tower left out
     g.write_text(";TYPE:Outer wall\nG1 X1 Y1 E2.0\n")
     assert printprep.supports_share(g) == 0.0
     assert printprep.supports_share(Path(tmp_path / "absent.gcode")) == 0.0

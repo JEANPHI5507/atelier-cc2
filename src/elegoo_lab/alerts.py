@@ -492,7 +492,9 @@ class Watcher:
         """Feed one status reading; emits the events that the change from the previous one implies."""
         from . import launch
 
-        filename = launch.library_name(filename)  # an ASCII name on the printer: the library's own file
+        filename = launch.library_name(
+            filename
+        )  # an ASCII name on the printer: the library's own file
         prev, self.prev = self.prev, ps
         if prev is None:  # first reading: learn, don't alert about the past
             if ps not in IDLE:
@@ -579,9 +581,7 @@ class Watcher:
                 # the real CC2 goes from ~97 % straight to idle, without the "completed" state: ask its history
                 rec, self.rec = self.rec, None
                 with contextlib.suppress(RuntimeError):
-                    _fond(
-                        self._settle(name, took, self.progress, self.started, rec)
-                    )
+                    _fond(self._settle(name, took, self.progress, self.started, rec))
             else:
                 self._stopped(name, self.progress, self.rec)
                 self.rec = None
@@ -986,7 +986,9 @@ class Watcher:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
-                if heard:  # the printer answers: the trouble is ours (disk full, camera...), do not blame it
+                if (
+                    heard
+                ):  # the printer answers: the trouble is ours (disk full, camera...), do not blame it
                     log.exception("suivi de l'impression")
                     self.ticks += 1
                     await asyncio.sleep(POLL_S)
