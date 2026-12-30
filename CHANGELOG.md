@@ -26,6 +26,7 @@ Les versions suivent la [Semantic Versioning](https://semver.org/) : `MAJOR.MINO
 - Nouvelle interface : tableau de bord autour de la caméra, bandeau aux couleurs des bobines chargées, outils 3D nommés, réglages en trois étapes, quatre thèmes, textes anglais complétés.
 
 ### 🛡️ Stabilité
+- Modèles peints : aperçu, analyse et préparation plus rapides (chaque code de couleur n'est décodé qu'une fois) ; séparation par couleur plus rapide (les points hors du modèle ne sont plus calculés).
 - Mémoire rendue au système après chaque gros modèle ou G-code (`sante.py`) ; un même G-code n'est plus lu deux fois ; deux tranchages à la fois au plus.
 - Un fichier de suivi abîmé (stock, bibliothèque, file, entretien) est mis de côté au lieu d'être écrasé ; vignettes et modèles sont écrits en une fois.
 - Service : relance automatique si l'atelier se fige, essais de plus en plus espacés si le port est pris, avec un message clair.

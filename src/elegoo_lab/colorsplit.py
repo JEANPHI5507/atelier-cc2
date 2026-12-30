@@ -88,7 +88,8 @@ def _melt_patches(
 def _labels(
     v: np.ndarray, f: np.ndarray, slots: np.ndarray, pitch: float, pad: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Grid origin, inside mask and nearest-surface colour of every voxel centre."""
+    """Grid origin, inside mask and nearest-surface colour of every inside voxel centre (0 outside: that
+    colour is never read, and looking it up took up to two thirds of the time)."""
     from scipy.spatial import cKDTree
 
     lo = v.min(0) - pad * pitch
@@ -97,15 +98,14 @@ def _labels(
     pts, fid = trimesh.sample.sample_surface(m, SURFACE_SAMPLES, seed=1)
     pts = np.vstack([pts, v[f].mean(axis=1)])  # every face counts, even a tiny one
     lab = np.concatenate([slots[fid], slots])
-    axes = [lo[i] + pitch * np.arange(shape[i]) for i in range(3)]
-    centres = np.stack(np.meshgrid(*axes, indexing="ij"), -1).reshape(-1, 3)
-    _, near = cKDTree(pts).query(centres, workers=-1)
-    labels = lab[near].reshape(shape)
     vox = m.voxelized(pitch).fill()  # inside, on its own grid: carried over to ours
     inside = np.zeros(shape, bool)
     idx = np.round((vox.points - lo) / pitch).astype(int)
     ok = ((idx >= 0) & (idx < shape)).all(1)
     inside[tuple(idx[ok].T)] = True
+    _, near = cKDTree(pts).query(lo + pitch * np.argwhere(inside), workers=-1)
+    labels = np.zeros(shape, lab.dtype)
+    labels[inside] = lab[near]
     return lo, inside, labels
 
 
