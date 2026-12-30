@@ -836,10 +836,10 @@ def _split_and_slice(
 
 
 def _colour_plates(
-    items: list[tuple[str, np.ndarray, np.ndarray, None]], hex_: str, stem: Path
+    items: Sequence[tuple[str, np.ndarray, np.ndarray, np.ndarray | None]], hex_: str, stem: Path
 ) -> list[tuple[Path, list[str]]]:
     """Single-colour pieces packed on as few plates as they need (biggest first)."""
-    plates: list[list[tuple[str, np.ndarray, np.ndarray, None]]] = []
+    plates: list[list[tuple[str, np.ndarray, np.ndarray, np.ndarray | None]]] = []
     for it in sorted(items, key=lambda it: -float(np.ptp(it[1][:, :2], axis=0).prod())):
         for group in plates:  # first plate it still fits on
             try:

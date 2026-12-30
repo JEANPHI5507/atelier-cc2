@@ -41,3 +41,10 @@ def test_printer_ascii_name_finds_the_library_file(tmp_path, monkeypatch):
     assert launch.library_name("plain.gcode") == "plain.gcode"
     assert launch.library_name("ailleurs.gcode") == "ailleurs.gcode"  # started elsewhere: unchanged
     assert launch.library_name("") == ""
+
+
+def test_an_unreadable_library_leaves_the_name_as_it_came(tmp_path, monkeypatch):
+    from elegoo_lab import config, launch
+
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path / "absent")
+    assert launch.library_name("piece_abc123.gcode") == "piece_abc123.gcode"

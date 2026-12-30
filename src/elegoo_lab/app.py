@@ -2585,12 +2585,13 @@ def _install_ascii_upload(cls: Any) -> None:
     async def _upload_ascii(
         self: Any, path: str | Path, *, remote_name: str | None = None, **kwargs: Any
     ) -> str:
-        return await _upload_file(
+        sent: str = await _upload_file(
             self,
             path,
             remote_name=launch.printer_name(remote_name or Path(path).name),
             **kwargs,
         )
+        return sent
 
     _upload_ascii._ascii_name = True  # type: ignore[attr-defined]
     cls.upload_file = _upload_ascii

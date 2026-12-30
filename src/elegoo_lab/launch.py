@@ -13,7 +13,6 @@ offset: those stay on its screen.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import re
 import unicodedata
@@ -199,7 +198,7 @@ def library_name(name: str) -> str:
     name = Path(name or "").name
     if not name or (config.MODELS_DIR / name).is_file():
         return name
-    with contextlib.suppress(OSError):
+    try:
         key = (str(config.MODELS_DIR), config.MODELS_DIR.stat().st_mtime_ns)
         if _slugs.get("key") != key:  # read again only when the library changed
             _slugs.clear()
@@ -208,7 +207,8 @@ def library_name(name: str) -> str:
                 if not f.name.isascii():
                     _slugs[printer_name(f.name)] = f.name
         return str(_slugs.get(name, name))
-    return name
+    except OSError:  # library unreadable: the name as it came
+        return name
 
 
 _slugs: dict[str, Any] = {}
