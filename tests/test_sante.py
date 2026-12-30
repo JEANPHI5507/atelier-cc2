@@ -24,7 +24,9 @@ def test_a_damaged_file_is_set_aside_not_overwritten(tmp_path, monkeypatch):
 
 def test_a_disk_error_is_not_an_empty_stock(tmp_path):
     with pytest.raises(OSError):
-        config.read_json(tmp_path, {})  # unreadable for the system: saving after it would erase good data
+        config.read_json(
+            tmp_path, {}
+        )  # unreadable for the system: saving after it would erase good data
     assert config.read_json(tmp_path / "rien.json", []) == []
 
 
@@ -87,7 +89,9 @@ def test_our_own_trouble_is_not_blamed_on_the_printer(monkeypatch, tmp_path):
 
     async def status():
         calls.append(1)
-        raise_later = type("S", (), {"raw": {}, "print_status": 13, "progress": 5, "filename": "a.gcode"})
+        raise_later = type(
+            "S", (), {"raw": {}, "print_status": 13, "progress": 5, "filename": "a.gcode"}
+        )
         return raise_later()
 
     w = alerts.Watcher(status)

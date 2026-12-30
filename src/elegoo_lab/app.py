@@ -776,13 +776,18 @@ def lab_router(cfg: config.Config) -> APIRouter:
         cache = {"ETag": etag, "Cache-Control": "private, no-cache"}
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers=cache)
-        glb = preview_cache.get(key)  # read once: a clean-up (sante) may empty the cache at any time
+        glb = preview_cache.get(
+            key
+        )  # read once: a clean-up (sante) may empty the cache at any time
         if glb is None:
             try:
                 glb = await asyncio.to_thread(colors.preview_glb_bytes, src, mapping, palette)
             except Exception as err:  # noqa: BLE001
                 raise HTTPException(422, f"aperçu impossible: {err}") from err
-            while preview_cache and sum(len(x) for x in preview_cache.values()) + len(glb) > PREVIEW_BYTES:
+            while (
+                preview_cache
+                and sum(len(x) for x in preview_cache.values()) + len(glb) > PREVIEW_BYTES
+            ):
                 preview_cache.pop(next(iter(preview_cache)), None)
             preview_cache[key] = glb
         return Response(glb, media_type="model/gltf-binary", headers=cache)
@@ -2616,8 +2621,7 @@ def create_app(
     # ride: every upload leaves with an ASCII name (launch.printer_name), never a pycentauri crash.
     # On the class, so a reconnection's fresh Printer keeps the fix.
     # CC2Printer has its own upload_file (it overrides Printer's): both are wrapped, each around its own.
-    from pycentauri.cc2 import CC2Printer as _CC2Printer
-    from pycentauri.cc2 import Printer as _Printer
+    from pycentauri.cc2 import CC2Printer as _CC2Printer, Printer as _Printer
 
     for _cls in (_Printer, _CC2Printer):
         if "upload_file" in vars(_cls) and not getattr(_cls.upload_file, "_ascii_name", False):

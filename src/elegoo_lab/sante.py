@@ -53,7 +53,9 @@ def rendre() -> int:
 async def menage(limit: int = LIMIT_MB) -> int:
     left = await asyncio.to_thread(rendre)
     if left > limit:
-        for clear in list(_clear):  # here, not in a thread: the pages' requests use these caches on this loop
+        for clear in list(
+            _clear
+        ):  # here, not in a thread: the pages' requests use these caches on this loop
             with contextlib.suppress(Exception):  # a cache in use: next time
                 clear()
         left = await asyncio.to_thread(rendre)

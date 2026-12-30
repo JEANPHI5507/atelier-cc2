@@ -123,7 +123,8 @@ def write_atomic(path: Path, text: str | bytes, mode: int | None = None) -> None
 
 def read_json(path: Path, default: Any) -> Any:
     """The user's own data (spools, library, queue). No file yet: ``default``. A damaged file is set aside before
-    starting again, never written over; a disk error is raised, or the next save would erase good data."""
+    starting again, never written over; a disk error is raised, or the next save would erase good data.
+    """
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -132,7 +133,9 @@ def read_json(path: Path, default: Any) -> Any:
         aside = path.with_name(f"{path.name}.abime-{int(time.time())}")
         with contextlib.suppress(OSError):
             os.replace(path, aside)
-        logging.getLogger(__name__).error("%s illisible : mis de côté dans %s", path.name, aside.name)
+        logging.getLogger(__name__).error(
+            "%s illisible : mis de côté dans %s", path.name, aside.name
+        )
         return default
 
 

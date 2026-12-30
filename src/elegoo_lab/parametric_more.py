@@ -390,7 +390,8 @@ def _prism(pts: list[tuple[float, float]], y0: float, y1: float) -> mf.Manifold:
 
 def _on_side(sec: mf.CrossSection, depth: float, y_face: float, mirror: bool) -> mf.Manifold:
     """A 2D shape drawn in the truck's side view (x along, z up), as a ``depth`` mm slab whose outer face is
-    the plane Y = ``y_face``. Seen from outside (from -Y, or from +Y when ``mirror``) it reads the right way."""
+    the plane Y = ``y_face``. Seen from outside (from -Y, or from +Y when ``mirror``) it reads the right way.
+    """
     if mirror:
         b = sec.bounds()
         sec = sec.mirror([1, 0]).translate([b[0] + b[2], 0])  # flipped in place
@@ -423,7 +424,9 @@ def box_truck(texte: str, echelle: float) -> list[Part]:
     grille = cab_shell ^ _prism([(96, 15.5), (110, 15.5), (110, 21.5), (96, 21.5)], -8.5, 8.5)
     lamps = mf.Manifold()
     for y in (-11.5, 11.5):
-        lamps += cab_shell ^ _prism([(96, 15.5), (110, 15.5), (110, 19.5), (96, 19.5)], y - 2.0, y + 2.0)
+        lamps += cab_shell ^ _prism(
+            [(96, 15.5), (110, 15.5), (110, 19.5), (96, 19.5)], y - 2.0, y + 2.0
+        )
 
     letters = text_section(texte.strip() or " ", 10.0)
     x0, z0, x1, z1 = letters.bounds()
@@ -439,9 +442,12 @@ def box_truck(texte: str, echelle: float) -> list[Part]:
     tyres, hubs = mf.Manifold(), mf.Manifold()
     for x in axles:
         for outer in (-half, half):
+
             def disc(r: float, w: float, at: float = outer, x: float = x) -> mf.Manifold:
                 y_top = at + w if at < 0 else at  # the disc spans [at, at + w] or [at - w, at]
-                return mf.Manifold.cylinder(w, r, r, 64).rotate([90, 0, 0]).translate([x, y_top, rad])
+                return (
+                    mf.Manifold.cylinder(w, r, r, 64).rotate([90, 0, 0]).translate([x, y_top, rad])
+                )
 
             arches += disc(rad + 1.2, tyre_w - 0.4)
             tyre = disc(rad, tyre_w)
@@ -572,9 +578,7 @@ def lithophane(
 
     g = (
         np.asarray(
-            Image.fromarray((g * 255).astype(np.uint8)).resize(
-                (nx, ny), Image.Resampling.LANCZOS
-            ),
+            Image.fromarray((g * 255).astype(np.uint8)).resize((nx, ny), Image.Resampling.LANCZOS),
             np.float64,
         )
         / 255

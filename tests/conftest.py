@@ -46,7 +46,8 @@ def fake_printer_env(monkeypatch):
 @pytest.fixture
 def sans_outils_locaux(monkeypatch, tmp_path_factory):
     """As on a fresh clone: no OrcaSlicer in tools/ and no anti-failure model, whatever this machine has installed
-    (``make slicer`` / ``make ia``). For tests that check the messages shown when they are missing."""
+    (``make slicer`` / ``make ia``). For tests that check the messages shown when they are missing.
+    """
     from elegoo_lab import slicer, vision
 
     vide = tmp_path_factory.mktemp("outils")

@@ -518,7 +518,9 @@ def preview(key: str, values: dict[str, Any]) -> tuple[bytes, list[float]]:
     palette = [
         c if isinstance(c, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", c) else colorize.PALETTE[i]
         for i, c in enumerate(given)
-    ] + colorize.PALETTE[len(given) :]  # an empty slot keeps its place
+    ] + colorize.PALETTE[
+        len(given) :
+    ]  # an empty slot keeps its place
     scene = trimesh.Scene()
     for nm, v, f, slot in objects:
         rgb = tuple(int(palette[slot - 1].lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))

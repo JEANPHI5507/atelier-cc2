@@ -194,7 +194,8 @@ def printer_name(name: str) -> str:
 def library_name(name: str) -> str:
     """The other way round: the library file a printer file name stands for. A file sent with an accented
     name comes back from the printer as its ASCII slug ("Presentoir_…_e09848.gcode"): the tablet's layer
-    view, the colour plan and the end-of-print count need the library's own name to find the G-code."""
+    view, the colour plan and the end-of-print count need the library's own name to find the G-code.
+    """
     name = Path(name or "").name
     if not name or (config.MODELS_DIR / name).is_file():
         return name

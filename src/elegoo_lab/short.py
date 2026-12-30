@@ -138,7 +138,9 @@ def _font() -> str:
             return p
     fc = shutil.which("fc-match")
     if fc:
-        r = subprocess.run([fc, "-f", "%{file}", "sans:bold"], capture_output=True, text=True)  # noqa: S603
+        r = subprocess.run(  # noqa: S603
+            [fc, "-f", "%{file}", "sans:bold"], capture_output=True, text=True
+        )
         if r.returncode == 0 and Path(r.stdout).is_file():
             return r.stdout
     raise ShortError("aucune police trouvée pour les textes")
@@ -224,7 +226,8 @@ def _brightness(jpeg: Path) -> float:
 
 def _still(photo: Path | None, video: Path | None, tmp: Path, ffmpeg: str) -> Path:
     """The picture that opens and closes the Short: the final photo, unless the printer's light was off
-    by then (a black opening loses the viewer): then the latest bright enough frame of the timelapse."""
+    by then (a black opening loses the viewer): then the latest bright enough frame of the timelapse.
+    """
     if photo and (not video or _brightness(photo) >= DARK):
         return photo
     assert video is not None
@@ -269,7 +272,8 @@ def build(
 ) -> dict[str, Any]:
     """Write short.mp4 in the entry's folder (blocking, a few seconds; with a new voice-over, a few more:
     run in a thread). ``voix``: the Voxtral voice; ``sous_titres``: captions of the voice-over and of
-    what is said in your clips. What could not be done (no vibe sign-in...) comes back as warnings."""
+    what is said in your clips. What could not be done (no vibe sign-in...) comes back as warnings.
+    """
     d = gallery._safe(entry_id)
     meta = json.loads((d / "meta.json").read_text())
     if meta.get("issue") == "en cours":
@@ -310,9 +314,9 @@ def build(
 
         inputs: list[Path] = []
         clock = [0.0]  # where the next segment starts in the Short
-        spoken: list[
-            tuple[str, Path, float, float]
-        ] = []  # your clips with sound: (name, file, start, length)
+        spoken: list[tuple[str, Path, float, float]] = (
+            []
+        )  # your clips with sound: (name, file, start, length)
 
         def add_input(path: Path, extra: list[str]) -> int:
             args.extend([*extra, "-i", str(path)])
@@ -690,7 +694,8 @@ def modele() -> str:
 
 def ecrire(entry_id: str) -> dict[str, Any]:
     """Ask the vibe CLI to look at the part and write the Short's texts and its YouTube title and
-    description (blocking, about 10 s: run in a thread). Kept on the entry; the montage uses them."""
+    description (blocking, about 10 s: run in a thread). Kept on the entry; the montage uses them.
+    """
     from . import visioncoupe
 
     d = gallery._safe(entry_id)

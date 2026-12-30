@@ -161,7 +161,8 @@ async def tenter(
     try:
         await envoyer(path)
         await lancer(prevu["launch"])
-    except Exception as err:  # noqa: BLE001 - HTTPException from demarrer carries the printer's words
+    except Exception as err:  # noqa: BLE001
+        # HTTPException from demarrer carries the printer's words
         detail = getattr(err, "detail", None) or str(err) or type(err).__name__
         return refus(f"le lancement a échoué : {detail}")
     _fin(prevu, "lance", "lancé à l'heure prévue")

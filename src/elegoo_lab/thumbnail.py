@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import trimesh
+from PIL import Image, ImageDraw
 
 from . import config
-from PIL import Image, ImageDraw
 
 if TYPE_CHECKING:
     from pathlib import Path

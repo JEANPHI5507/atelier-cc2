@@ -283,7 +283,8 @@ def test_standard_3mf_colours_and_roundtrip(tmp_path):
 
 def test_3mf_per_object_settings_survive_rewrites(tmp_path, monkeypatch):
     """A MakerWorld mesh bottle: no top/bottom layers, gyroid infill on that object only. Rebuilt by the app
-    (moved, copied...), it must keep them, or it prints solid; Bambu-only keys and per-object rafts go."""
+    (moved, copied...), it must keep them, or it prints solid; Bambu-only keys and per-object rafts go.
+    """
     import numpy as np
 
     from elegoo_lab import colors, slicer, threemf
@@ -3569,17 +3570,35 @@ def test_durees_silencieux(web):
     client, lib = web
     assert durees.vitesse({}) == 100  # an old print, without the record
     assert durees.vitesse({"vitesse_s": {"50": 9000, "100": 1000}}) == 50
-    assert durees.vitesse({"vitesse_s": {"50": 5000, "100": 5000}}) is None  # mixed: counts for neither
+    assert (
+        durees.vitesse({"vitesse_s": {"50": 5000, "100": 5000}}) is None
+    )  # mixed: counts for neither
 
     def p(r, pct, i):
-        return {"issue": "terminee", "duree_s": int(7200 * r), "estim_s": 7200, "debut": i, "vitesse_s": {str(pct): 7000}}
+        return {
+            "issue": "terminee",
+            "duree_s": int(7200 * r),
+            "estim_s": 7200,
+            "debut": i,
+            "vitesse_s": {str(pct): 7000},
+        }
 
-    normales = [p(r, 100, i) for i, r in enumerate([0.8, 0.85, 0.9, 0.95, 1.0, 1.0, 1.02, 1.05, 1.1, 1.2])]
+    normales = [
+        p(r, 100, i) for i, r in enumerate([0.8, 0.85, 0.9, 0.95, 1.0, 1.0, 1.02, 1.05, 1.1, 1.2])
+    ]
     silence = [p(r, 50, 20 + i) for i, r in enumerate([1.6, 1.7, 1.9])]
-    assert durees.fourchette(normales + silence)["haut"] < 1.2  # the slow ones do not spoil the normal range
-    assert durees.fourchette(normales + silence[:2], mode=50) == {**durees.SILENCE_DEFAUT, "n": 2, "defaut": True}
+    assert (
+        durees.fourchette(normales + silence)["haut"] < 1.2
+    )  # the slow ones do not spoil the normal range
+    assert durees.fourchette(normales + silence[:2], mode=50) == {
+        **durees.SILENCE_DEFAUT,
+        "n": 2,
+        "defaut": True,
+    }
     f = durees.fourchette(normales + silence, mode=50)
-    assert f["n"] == 3 and not f["defaut"] and f["mediane"] == 1.7 and 1.6 < f["bas"] < f["haut"] < 1.9
+    assert (
+        f["n"] == 3 and not f["defaut"] and f["mediane"] == 1.7 and 1.6 < f["bas"] < f["haut"] < 1.9
+    )
     durees.oublier()
     r = client.get("/lab/api/durees").json()
     assert r["silencieux"]["defaut"] and r["silencieux"]["bas"] > r["haut"]
@@ -3620,8 +3639,18 @@ def test_programme_lancer_a(web):
     assert client.post("/lab/api/programme", json={"at": at, "launch": launch}).status_code == 403
     jeton = client.get("/lab/api/context").json()["jeton"]
     h = {"X-CC2-Jeton": jeton}
-    assert client.post("/lab/api/programme", json={"at": _t.time() + 5, "launch": launch}, headers=h).status_code == 422
-    assert client.post("/lab/api/programme", json={"at": at, "launch": {"filename": "x.stl"}}, headers=h).status_code == 422
+    assert (
+        client.post(
+            "/lab/api/programme", json={"at": _t.time() + 5, "launch": launch}, headers=h
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/lab/api/programme", json={"at": at, "launch": {"filename": "x.stl"}}, headers=h
+        ).status_code
+        == 422
+    )
     r = client.post("/lab/api/programme", json={"at": at, "launch": launch}, headers=h)
     assert r.status_code == 200 and r.json()["prevu"]["filename"] == "piece.gcode"
     assert client.get("/lab/api/programme").json()["prevu"]["at"] == int(at)
@@ -3651,8 +3680,15 @@ def test_programme_lancer_a(web):
 
     def run(prevu, now, repos=oui, plateau="vide"):
         return asyncio.run(
-            programme.tenter(prevu, au_repos=repos, plateau=plate(plateau), envoyer=envoyer, lancer=lancer,
-                             prevenir=lambda k, d: said.append((k, d)), now=now)
+            programme.tenter(
+                prevu,
+                au_repos=repos,
+                plateau=plate(plateau),
+                envoyer=envoyer,
+                lancer=lancer,
+                prevenir=lambda k, d: said.append((k, d)),
+                now=now,
+            )
         )
 
     p = programme.programmer("piece.gcode", at, launch)
@@ -3672,9 +3708,19 @@ def test_programme_lancer_a(web):
     assert run(p, at + 20) == "lance"
     assert sent == ["piece.gcode"] and started[0]["slot_map"] == [{"t": 0, "tray_id": 1}]
     assert started[0]["remember"] is False and said[-1][0] == "lance"
-    assert programme.lire() == {"prevu": None, "dernier": {**p, "etat": "lance", "raison": "lancé à l'heure prévue", "t": programme.lire()["dernier"]["t"]}}
+    assert programme.lire() == {
+        "prevu": None,
+        "dernier": {
+            **p,
+            "etat": "lance",
+            "raison": "lancé à l'heure prévue",
+            "t": programme.lire()["dernier"]["t"],
+        },
+    }
     assert p["options"] == {"silencieux": False, "lumiere_eteinte": False}
-    assert not programme.lumiere_eteinte("piece.gcode")  # a plain scheduled start: the watcher lights the camera
+    assert not programme.lumiere_eteinte(
+        "piece.gcode"
+    )  # a plain scheduled start: the watcher lights the camera
 
 
 def test_programme_options_de_nuit(web):
@@ -3689,8 +3735,15 @@ def test_programme_options_de_nuit(web):
     at = _t.time() + 3600
     launch = {"filename": "nuit.gcode", "slot_map": [{"t": 0, "tray_id": 1}]}
     h = {"X-CC2-Jeton": client.get("/lab/api/context").json()["jeton"]}
-    r = client.post("/lab/api/programme", json={"at": at, "launch": launch, "silencieux": True, "lumiere_eteinte": True}, headers=h)
-    assert r.status_code == 200 and r.json()["prevu"]["options"] == {"silencieux": True, "lumiere_eteinte": True}
+    r = client.post(
+        "/lab/api/programme",
+        json={"at": at, "launch": launch, "silencieux": True, "lumiere_eteinte": True},
+        headers=h,
+    )
+    assert r.status_code == 200 and r.json()["prevu"]["options"] == {
+        "silencieux": True,
+        "lumiere_eteinte": True,
+    }
     p = client.get("/lab/api/programme").json()["prevu"]
     assert "options" not in p["launch"]  # nothing extra in the print start itself
 
@@ -3705,11 +3758,31 @@ def test_programme_options_de_nuit(web):
     async def rien(_x) -> None:
         return None
 
-    assert asyncio.run(programme.tenter(p, au_repos=oui, plateau=vide, envoyer=rien, lancer=rien,
-                                        prevenir=lambda k, d: said.append(d), apres=apres.append, now=at)) == "lance"
-    assert apres == [{"silencieux": True, "lumiere_eteinte": True}] and "mode silencieux et lumière éteinte" in said[-1]
-    assert programme.lumiere_eteinte("nuit.gcode", now=at) and not programme.lumiere_eteinte("autre.gcode", now=at)
-    assert not programme.lumiere_eteinte("nuit.gcode", now=_t.time() + 4 * 86400)  # an old one does not count
+    assert (
+        asyncio.run(
+            programme.tenter(
+                p,
+                au_repos=oui,
+                plateau=vide,
+                envoyer=rien,
+                lancer=rien,
+                prevenir=lambda k, d: said.append(d),
+                apres=apres.append,
+                now=at,
+            )
+        )
+        == "lance"
+    )
+    assert (
+        apres == [{"silencieux": True, "lumiere_eteinte": True}]
+        and "mode silencieux et lumière éteinte" in said[-1]
+    )
+    assert programme.lumiere_eteinte("nuit.gcode", now=at) and not programme.lumiere_eteinte(
+        "autre.gcode", now=at
+    )
+    assert not programme.lumiere_eteinte(
+        "nuit.gcode", now=_t.time() + 4 * 86400
+    )  # an old one does not count
 
     # heating, then levelling, a busy printer, then printing: silent and dark only then
     etats, calls, dits = iter([27, 27, "err", 13]), [], []
@@ -3726,13 +3799,34 @@ def test_programme_options_de_nuit(web):
     async def lumiere(on):
         calls.append(("lumiere", on))
 
-    ok = asyncio.run(programme.reglages_nuit({"silencieux": True, "lumiere_eteinte": True}, statut=statut,
-                                             vitesse=vitesse, lumiere=lumiere, dire=dits.append, pas=0))
-    assert ok and calls == [("lumiere", False), ("vitesse", "silent"), ("lumiere", False)] and "appliqués" in dits[-1]
+    ok = asyncio.run(
+        programme.reglages_nuit(
+            {"silencieux": True, "lumiere_eteinte": True},
+            statut=statut,
+            vitesse=vitesse,
+            lumiere=lumiere,
+            dire=dits.append,
+            pas=0,
+        )
+    )
+    assert (
+        ok
+        and calls == [("lumiere", False), ("vitesse", "silent"), ("lumiere", False)]
+        and "appliqués" in dits[-1]
+    )
     calls.clear()
     etats = iter([27] * 1000)
-    assert not asyncio.run(programme.reglages_nuit({"silencieux": True}, statut=statut, vitesse=vitesse,
-                                                   lumiere=lumiere, dire=dits.append, delai=0.05, pas=0))
+    assert not asyncio.run(
+        programme.reglages_nuit(
+            {"silencieux": True},
+            statut=statut,
+            vitesse=vitesse,
+            lumiere=lumiere,
+            dire=dits.append,
+            delai=0.05,
+            pas=0,
+        )
+    )
     assert calls == [] and "non appliqués" in dits[-1]  # never printing: no speed mode sent
 
 
@@ -6577,7 +6671,6 @@ def test_design_maquette_all_tabs_assets():
     assert (web / "fonts" / "UbuntuSans.ttf").exists() and (web / "fonts" / "LICENCE.txt").exists()
 
 
-
 # --- large format: cut with forbidden zones, plan, assistant tools -----------------------------------
 
 
@@ -7817,7 +7910,10 @@ def test_lancer_sur_depend_de_start():
     from elegoo_lab import atelier_cli
 
     assert inspect.iscoroutinefunction(atelier_cli._start)
-    assert str(inspect.signature(atelier_cli._start)) == "(name: 'str', bobine: 'str | None', essai: 'bool') -> 'None'"
+    assert (
+        str(inspect.signature(atelier_cli._start))
+        == "(name: 'str', bobine: 'str | None', essai: 'bool') -> 'None'"
+    )
     assert str(inspect.signature(atelier_cli._slot_map)) == (
         "(arg: 'str | None', tools: 'list[dict[str, Any]]') -> 'list[dict[str, int]] | None'"
     )
